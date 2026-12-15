@@ -1,4 +1,29 @@
-#Test: Line6 M5, Pod X3 Live (via midisport), Pod XT Live , Floor Pod Plus, to change patches in Zoom's MS50G / Ms70CDR.
+# MidiToZoomMs
+
+MidiToZoomMs sends MIDI Program Change messages to and from Zoom MultiStomp pedals. It also includes two standalone Web MIDI pages for the **Casio CT-S1 and similar MIDI keyboards**. You can try sounds, layer instruments or split the keyboard without connecting a Zoom pedal.
+
+## Connecting a Casio CT-S1 or another MIDI keyboard
+
+1. Connect the keyboard to your computer with a USB data cable or a MIDI interface and turn it on.
+2. Serve the project over HTTPS or localhost. For example, from the project folder run `python -m http.server 8000 --bind 127.0.0.1` and open [the editor](http://127.0.0.1:8000/casio.html) in a browser with Web MIDI support.
+3. Click **Conectar MIDI**, grant MIDI access and choose the keyboard under **Salida**. Click **Probar acorde**. Listen through the keyboard's speakers or headphones. MIDI carries instructions, not audio.
+4. To play layers from the keys, select the keyboard under **Entrada** too. Turn **Local Control** off on the keyboard to avoid doubled notes, then enable **Reenviar notas del teclado a la salida**. Avoid MIDI feedback loops. Restore Local Control when you finish playing through the browser.
+
+If you use a controller without built-in sounds, select it as **Entrada** and a separate sound module as **Salida**. Layers need a multitimbral receiver. General MIDI names are a guide and bank numbers, sounds and supported controls vary by model.
+
+### [Editor and 16-channel mixer](casio.html)
+
+Choose a channel, bank (MSB/LSB) and program, then click **Aplicar banco y programa**. The numeric keypad **+ / −** changes the program on the selected channel.
+
+Under **Estudio de bandas sonoras**, select **Melancolía** and click **Cargar preset** to layer piano and strings. Try **Bajo / piano (split)** for bass below MIDI note 60 and piano from 60 upwards. Each channel has its own program, bank, volume, pan and note range. Click **Aplicar mezcla** to send your settings.
+
+### [Casio Live](casio-live.html)
+
+For performance, open [Casio Live locally](http://127.0.0.1:8000/casio-live.html) instead of the editor. Keep Local Control off and check **Entrada** and **Salida** under **Ajustes MIDI**. Live routes notes automatically. Use **+ / −** on screen or on the numeric keypad to cycle through 11 presets. Live retries the MIDI connection automatically. If notes hang, click **Silenciar**.
+
+## Zoom MultiStomp
+
+Test: Line6 M5, Pod X3 Live (via midisport), Pod XT Live , Floor Pod Plus, to change patches in Zoom's MS50G / Ms70CDR.
 UPDATED: Now you can send program changes out FROM Zoom devices too.
 
 Giant Shoulders:
