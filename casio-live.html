@@ -1,4 +1,6 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Casio Live</title><style>body{background:#101216;color:#eee;font:18px system-ui;margin:0;min-height:100dvh;display:grid;place-items:center}main{width:min(90%,650px);text-align:center}h1{font-size:clamp(32px,7vw,65px);font-weight:400;margin:20px 0}small,p{color:#aab1bb}button,select{font:inherit;color:inherit;background:#20242a;border:1px solid #444;border-radius:12px;padding:12px}nav{display:flex;justify-content:center;gap:24px;margin:32px 0}nav button{font-size:36px;width:100px}details{margin:24px 0}label{display:block;margin:10px}a{color:#aab1bb}#status{font-size:14px}#status[data-ready=true]{color:#8bd5ac}</style><main><small>CASIO LIVE · SOUNDTRACKS</small><p id="status" role="status">Buscando MIDI…</p><p id="count"></p><h1 id="name"></h1><p id="sounds"></p><nav><button id="prev" aria-label="Preset anterior">−</button><button id="next" aria-label="Preset siguiente">+</button></nav><small>+ / − del teclado numérico</small><p><button id="connect">Conectar MIDI</button> <button id="panic">Silenciar</button></p><details><summary>Ajustes MIDI</summary><label>Entrada <select id="inp"></select></label><label>Salida <select id="out"></select></label><small>Desactiva Local Control en el Casio. No uses rutas MIDI en bucle.</small><p><a href="casio.html">Editor avanzado</a></p></details></main><script>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Casio Live</title><style>body{background:#101216;color:#eee;font:18px system-ui;margin:0;min-height:100dvh;display:grid;place-items:center}main{width:min(90%,650px);text-align:center}h1{font-size:clamp(32px,7vw,65px);font-weight:400;margin:20px 0}small,p{color:#aab1bb}button,select{font:inherit;color:inherit;background:#20242a;border:1px solid #444;border-radius:12px;padding:12px}nav{display:flex;justify-content:center;gap:24px;margin:32px 0}nav button{font-size:36px;width:100px}details{margin:24px 0}label{display:block;margin:10px}a{color:#aab1bb}#status{font-size:14px}#status[data-ready=true]{color:#8bd5ac}main{min-width:0;padding:16px 0}nav{margin:14px 0}select{max-width:100%}.fx{background:#192528;border:1px solid #335459;border-radius:18px;padding:14px;margin:20px auto;max-width:420px}.fx div{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}.fx button{color:#8ce5d8;font-size:22px;min-width:50px}.fx strong{color:#a1ebdf}.fx small{font-size:14px}</style><main><small>CASIO LIVE · SOUNDTRACKS</small><p id="status" role="status">Buscando MIDI…</p><p id="count"></p><h1 id="name"></h1><p id="sounds"></p><nav><button id="prev" aria-label="Preset anterior">−</button><button id="next" aria-label="Preset siguiente">+</button></nav><small>+ / − del teclado numérico</small><section class="fx" aria-label="Modificación"><small id="fxCount"></small>
+<div><button id="left" aria-label="Modificación anterior">←</button><strong id="fxName" aria-live="polite"></strong><button id="right" aria-label="Modificación siguiente">→</button></div>
+<small id="fxInfo"></small></section><p><button id="connect">Conectar MIDI</button> <button id="panic">Silenciar</button></p><details><summary>Ajustes MIDI</summary><label>Entrada <select id="inp"></select></label><label>Salida <select id="out"></select></label><small>Desactiva Local Control en el Casio. No uses rutas MIDI en bucle.</small><p><a href="casio.html">Editor avanzado</a></p></details></main><script>
 'use strict';const $=id=>document.getElementById(id);
 const names=`Acoustic Grand Piano|Bright Acoustic Piano|Electric Grand Piano|Honky-tonk Piano|Electric Piano 1|Electric Piano 2|Harpsichord|Clavinet|Celesta|Glockenspiel|Music Box|Vibraphone|Marimba|Xylophone|Tubular Bells|Dulcimer|Drawbar Organ|Percussive Organ|Rock Organ|Church Organ|Reed Organ|Accordion|Harmonica|Tango Accordion|Nylon Guitar|Steel Guitar|Jazz Guitar|Clean Guitar|Muted Guitar|Overdriven Guitar|Distortion Guitar|Guitar Harmonics|Acoustic Bass|Fingered Bass|Picked Bass|Fretless Bass|Slap Bass 1|Slap Bass 2|Synth Bass 1|Synth Bass 2|Violin|Viola|Cello|Contrabass|Tremolo Strings|Pizzicato Strings|Orchestral Harp|Timpani|String Ensemble 1|String Ensemble 2|Synth Strings 1|Synth Strings 2|Choir Aahs|Voice Oohs|Synth Voice|Orchestra Hit|Trumpet|Trombone|Tuba|Muted Trumpet|French Horn|Brass Section|Synth Brass 1|Synth Brass 2|Soprano Sax|Alto Sax|Tenor Sax|Baritone Sax|Oboe|English Horn|Bassoon|Clarinet|Piccolo|Flute|Recorder|Pan Flute|Blown Bottle|Shakuhachi|Whistle|Ocarina|Square Lead|Saw Lead|Calliope Lead|Chiff Lead|Charang Lead|Voice Lead|Fifths Lead|Bass + Lead|New Age Pad|Warm Pad|Polysynth Pad|Choir Pad|Bowed Pad|Metallic Pad|Halo Pad|Sweep Pad|Rain FX|Soundtrack FX|Crystal FX|Atmosphere FX|Brightness FX|Goblins FX|Echoes FX|Sci-fi FX|Sitar|Banjo|Shamisen|Koto|Kalimba|Bag Pipe|Fiddle|Shanai|Tinkle Bell|Agogo|Steel Drums|Woodblock|Taiko Drum|Melodic Tom|Synth Drum|Reverse Cymbal|Guitar Fret Noise|Breath Noise|Seashore|Bird Tweet|Telephone Ring|Helicopter|Applause|Gunshot`.split('|');
 const presets=[
@@ -18,13 +20,47 @@ let midi=null,input=null,output=null,busy=false,index=0,ready=false;const held=n
 function send(d){try{if(output&&output.state==='connected'){output.send(d);return true}}catch(e){status(e.message,false)}return false}
 function status(s,ok){$('status').textContent=s;$('status').dataset.ready=ok}
 function silence(){held.clear();if(output)for(let c=0;c<16;c++){send([176+c,64,0]);send([176+c,123,0]);send([176+c,120,0])}}
-function render(){const p=presets[index];$('count').textContent=(index+1)+' / '+presets.length;$('name').textContent=p[0];$('sounds').textContent=p[1].map(x=>names[x[0]]).join(' · ')}
-function apply(){silence();presets[index][1].forEach((x,c)=>{send([176+c,0,0]);send([176+c,32,0]);send([192+c,x[0]]);send([176+c,7,x[1]]);send([176+c,10,64])})}
+// Valores por capa: ataque, caída al soltar, corte, resonancia, reverb, modulación, apertura estéreo.
+const variations=[
+ ['Original','Ajustes base',64,64,64,64,40,0,0],
+ ['Niebla','Ataque lento y cola larga',88,90,52,64,96,0,12],
+ ['Cristal','Más brillo y espacio',60,78,87,72,82,0,21],
+ ['Terciopelo','Filtro cálido y cercano',68,72,39,66,24,0,0],
+ ['Pulso','Ataque rápido y notas cortas',35,32,76,71,12,0,8],
+ ['Órbita','Modulación y capas separadas',72,76,65,68,72,42,38],
+ ['Resonante','Filtro marcado y modulación suave',61,67,53,88,32,17,12],
+ ['Inmenso','Cola amplia y estéreo abierto',78,99,69,64,119,9,46],
+ ['Seco','Sin envío a reverb',64,64,64,64,0,0,0]
+];
+let variation=0;
+function applyVariation(){
+ const [,,attack,release,cut,res,rev,mod,width]=variations[variation];
+ presets[index][1].forEach((_,c)=>{
+  const pan=64+(c===0?-width:c===1?width:0);
+  for(const [cc,v] of [[73,attack],[72,release],[74,cut],[71,res],[91,rev],[1,mod],[10,pan]])send([176+c,cc,v]);
+ });
+}
+function vary(delta){
+ variation=(variation+delta+variations.length)%variations.length;
+ render();
+ if(ready)applyVariation();
+}
+$('left').onclick=()=>vary(-1);
+$('right').onclick=()=>vary(1);
+function render(){
+ $('fxCount').textContent='MODIFICACIÓN · '+(variation+1)+' / '+variations.length;
+ $('fxName').textContent=variations[variation][0];
+ $('fxInfo').textContent=variations[variation][1];
+const p=presets[index];$('count').textContent=(index+1)+' / '+presets.length;$('name').textContent=p[0];$('sounds').textContent=p[1].map(x=>names[x[0]]).join(' · ')}
+function apply(){silence();presets[index][1].forEach((x,c)=>{send([176+c,0,0]);send([176+c,32,0]);send([192+c,x[0]]);send([176+c,7,x[1]])});applyVariation()}
 function step(d){index=(index+d+presets.length)%presets.length;render();if(ready)apply()}
 function route(e){if(!ready)return;const d=e.data,t=d[0]&240,n=d[1],v=d[2],key=(d[0]&15)+':'+n;const p=presets[index][1];if(t===144&&v>0){(held.get(key)||[]).forEach(c=>send([128+c,n,0]));const cs=[];p.forEach((x,c)=>{if(n>=(x[2]??0)&&n<=(x[3]??127)&&send([144+c,n,v]))cs.push(c)});held.set(key,cs)}else if(t===128||t===144){(held.get(key)||[]).forEach(c=>send([128+c,n,v||0]));held.delete(key)}else if((t===176&&[1,11,64,66,67].includes(n))||t===224||t===208){p.forEach((x,c)=>send(t===208?[t+c,n]:[t+c,n,v]))}}
 function refresh(){if(!midi)return;const oldIn=input,oldOut=output;for(const [id,ports] of [['inp',midi.inputs],['out',midi.outputs]]){const el=$(id),old=el.value,ps=[...ports.values()].filter(p=>p.state==='connected');el.replaceChildren(new Option('—', ''));ps.forEach(p=>el.add(new Option(p.name||p.id,p.id)));el.value=ps.some(p=>p.id===old)?old:(ps.find(p=>/casio|ct-s1/i.test(p.name||''))|| (ps.length===1?ps[0]:null))?.id||''}const ni=midi.inputs.get($('inp').value)||null,no=midi.outputs.get($('out').value)||null;if(ni!==oldIn||no!==oldOut){silence();if(oldIn)oldIn.onmidimessage=null;input=ni;output=no;if(input)input.onmidimessage=route;ready=!!(input&&output);if(ready)apply()}else ready=!!(input&&output);status(ready?'MIDI conectado · '+(output.name||'Casio'):'Esperando entrada y salida MIDI…',ready)}
 async function connect(){if(busy)return;if(midi){refresh();return}if(!navigator.requestMIDIAccess){status('Web MIDI no disponible · usa Chrome y HTTPS',false);return}busy=true;try{midi=await navigator.requestMIDIAccess();midi.onstatechange=refresh;refresh()}catch(e){status('Esperando permiso MIDI · pulsa Conectar si es necesario',false)}finally{busy=false}}
 $('connect').onclick=connect;$('inp').onchange=refresh;$('out').onchange=refresh;$('panic').onclick=silence;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;if(e.code==='NumpadAdd'||e.code==='NumpadSubtract'||e.key==='+'||e.key==='-'){e.preventDefault();step(e.key==='+'||e.code==='NumpadAdd'?1:-1)}});
-window.addEventListener('pagehide',silence);render();connect();setInterval(()=>{if(!ready)connect()},3000);
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;if(e.target?.matches?.('select,input,textarea,[contenteditable]')||e.altKey)return;
+if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();vary(e.key==='ArrowLeft'?-1:1);return}
+if(e.code==='NumpadAdd'||e.code==='NumpadSubtract'||e.key==='+'||e.key==='-'){e.preventDefault();step(e.key==='+'||e.code==='NumpadAdd'?1:-1)}});
+window.addEventListener('pagehide',()=>{silence();if(ready&&variation){const old=variation;variation=0;applyVariation();variation=old}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&ready)apply()});render();connect();setInterval(()=>{if(!ready)connect()},3000);
 </script></html>
