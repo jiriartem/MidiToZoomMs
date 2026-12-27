@@ -46,6 +46,7 @@ dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760
 <button type="button" data-open="mixer">☷ Mezclador<span>Volumen y capas</span></button>
 <button type="button" data-open="motion">〰 Evolución<span>Movimiento y color</span></button>
 <button type="button" data-open="effects">✦ Efectos<span>Ecos y arpegios</span></button>
+<button type="button" data-open="experiments">⚗ Experimentos<span>Notas, escalas y arpegios</span></button>
 <button type="button" data-open="favoriteDialog">★ Favoritos<span>Guardar y recuperar</span></button>
 <button type="button" data-open="setup">⚙ Conexión MIDI<span>Puertos y ayuda para el teclado</span></button>
 </div></section>
@@ -68,13 +69,20 @@ dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760
 <dialog id="effects" aria-labelledby="effectsTitle"><div class="panel"><div class="dialog-head"><h2 id="effectsTitle">Ecos y arpegios</h2><button class="close" data-close aria-label="Cerrar efectos">×</button></div>
 <p>Los efectos actúan sobre las cuatro capas MIDI. El sonido elegido en el propio Casio sigue sonando directamente.</p>
 <div class="layer"><div class="layer-head"><strong>Eco de notas</strong><button id="echoToggle" aria-pressed="false">Activar</button></div>
-<p>Repite las notas con menos intensidad después de soltarlas. Es un eco MIDI, no una reverberación de audio.</p>
+<p>Repite las notas con menos intensidad después de soltarlas. Es un eco MIDI, no una reverberación de audio. El sonido propio del Casio no se puede copiar directamente; prueba el piano como alternativa.</p>
+<label>Sonido del eco<select id="echoVoice"><option value="layers">Capas actuales</option><option value="piano">Piano</option></select></label>
 <label>Tiempo entre ecos <output id="echoDelayValue"></output><input type="range" id="echoDelay" min="150" max="1000" step="50"></label>
 <label>Repeticiones <output id="echoCountValue"></output><input type="range" id="echoCount" min="1" max="4"></label></div>
 <div class="layer"><div class="layer-head"><strong>Arpegiador</strong><button id="arpToggle" aria-pressed="false">Activar</button></div>
 <p>Mantén varias teclas pulsadas para escuchar sus notas una a una. En el Casio se seguirá oyendo el acorde directo si Local Control está activado.</p>
 <label>Velocidad <output id="arpSpeedValue"></output><input type="range" id="arpSpeed" min="60" max="240" step="5"></label>
 <label>Recorrido<select id="arpDirection"><option value="up">Ascendente</option><option value="down">Descendente</option><option value="updown">Sube y baja</option></select></label></div>
+</div></dialog>
+<dialog id="experiments" aria-labelledby="experimentsTitle"><div class="panel"><div class="dialog-head"><h2 id="experimentsTitle">Experimentos</h2><button class="close" data-close aria-label="Cerrar experimentos">×</button></div>
+<div class="layer"><div class="layer-head"><strong>Escuchar las notas</strong><button id="captureToggle" aria-pressed="false">Empezar</button></div><p>Guarda las últimas 64 notas tocadas en este navegador; no se envían a ningún servidor.</p><p id="heardNotes" aria-live="polite">Aún no hay notas.</p><button id="clearNotes">Borrar notas</button></div>
+<div class="layer"><strong>Acordes y escalas posibles</strong><p id="analysisResult" aria-live="polite">Toca al menos tres notas diferentes para buscar coincidencias.</p><p>Son coincidencias entre notas, no una identificación segura de la tonalidad o de los acordes de la canción.</p>
+<label>Escala para experimentar<select id="scaleChoice"><option value="">Elige una escala compatible</option></select></label>
+<div class="layer-head"><strong>Arpegio en la escala</strong><button id="scaleToggle" aria-pressed="false">Activar</button></div><p>Mantén una tecla pulsada: las notas del piano subirán por la escala elegida. Usa la velocidad del arpegiador en Efectos.</p></div>
 </div></dialog>
 <dialog id="favoriteDialog" aria-labelledby="favoritesTitle"><div class="panel"><div class="dialog-head"><h2 id="favoritesTitle">Favoritos <small id="total"></small></h2><button class="close" data-close aria-label="Cerrar favoritos">×</button></div>
 <button id="save" class="primary">☆ Guardar favorito</button>
@@ -114,24 +122,24 @@ const held=new Map();
 function send(d){try{if(output&&output.state==='connected'){output.send(d);return true}}catch(e){status(e.message,false)}return false}
 function status(s,ok){$('status').textContent=s;$('status').dataset.ready=ok}
 // Each scheduled note has a matching note-off. Retriggering a pitch cancels its echoes.
-const effectDefaults=()=>({echo:false,delay:350,repeats:3,arp:false,bpm:120,direction:'up'});
-const physical=new Map(),echoJobs=new Map(),echoActive=new Set();
+const effectDefaults=()=>({echo:false,delay:350,repeats:3,arp:false,bpm:120,direction:'up',voice:'layers'});
+const physical=new Map(),echoJobs=new Map(),echoActive=new Map();
 let arpTimer=null,arpNote=null,arpIndex=0,arpDirectionStep=1;
 function noteOn(n,v){for(let c=0;c<4;c++)send([144+c,n,v])}
 function noteOff(n){for(let c=0;c<4;c++)send([128+c,n,0])}
-function clearEcho(n){const jobs=echoJobs.get(n);if(jobs)jobs.forEach(clearTimeout);echoJobs.delete(n);if(echoActive.delete(n))noteOff(n)}
+function clearEcho(n){const jobs=echoJobs.get(n);if(jobs)jobs.forEach(clearTimeout);echoJobs.delete(n);if(echoActive.has(n)){const voice=echoActive.get(n);echoActive.delete(n);if(voice==='piano')send([132,n,0]);else noteOff(n)}}
 function later(n,fn,ms){const jobs=echoJobs.get(n)||new Set();echoJobs.set(n,jobs);const id=setTimeout(()=>{jobs.delete(id);if(!jobs.size)echoJobs.delete(n);fn()},ms);jobs.add(id)}
 function echoes(n,v){
  if(!state.effects.echo)return;clearEcho(n);
  const {delay,repeats}=state.effects;
  for(let i=1;i<=repeats;i++)later(n,()=>{
   if(!ready||paused||[...physical.values()].some(p=>p.note===n)||arpNote?.note===n)return;
-  const velocity=Math.max(1,Math.round(v*Math.pow(.58,i)));noteOn(n,velocity);echoActive.add(n);
-  later(n,()=>{if(echoActive.delete(n))noteOff(n)},Math.min(140,delay-30));
+  const velocity=Math.max(1,Math.round(v*Math.pow(.58,i)));const voice=state.effects.voice;if(voice==='piano')send([148,n,velocity]);else noteOn(n,velocity);echoActive.set(n,voice);
+  later(n,()=>{if(echoActive.has(n)){const active=echoActive.get(n);echoActive.delete(n);if(active==='piano')send([132,n,0]);else noteOff(n)}},Math.min(140,delay-30));
  },delay*i);
 }
 function endArp(withEcho){if(!arpNote)return;const {note,velocity}=arpNote;arpNote=null;noteOff(note);if(withEcho)echoes(note,velocity)}
-function stopEffects(){if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(false);for(const n of [...echoJobs.keys(),...echoActive])clearEcho(n);physical.clear();arpIndex=0;arpDirectionStep=1}
+function stopEffects(){stopScale();if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(false);for(const n of [...echoJobs.keys(),...echoActive.keys()])clearEcho(n);physical.clear();arpIndex=0;arpDirectionStep=1}
 function silence(){stopEffects();held.clear();if(output)for(let c=0;c<16;c++){send([176+c,64,0]);send([176+c,123,0]);send([176+c,120,0])}}
 function arpTick(){
  arpTimer=null;if(!ready||paused||!state.effects.arp||!physical.size){endArp(true);return}
@@ -145,11 +153,13 @@ function arpTick(){
 function route(e){
  if(!ready)return;const d=e.data,t=d[0]&240,n=d[1],v=d[2],key=(d[0]&15)+':'+n;
  if(t===144&&v>0){
+  if(captureNotes)recordNote(n);
   const previousCount=physical.size;clearEcho(n);physical.set(key,{note:n,velocity:v});
+  if(scaleEnabled&&scaleTimer===null)scaleTick();
   if(state.effects.arp){if(previousCount===1&&physical.size===2&&arpNote){const order=[...physical.values()].sort((a,b)=>a.note-b.note);if(state.effects.direction==='down')order.reverse();arpIndex=(order.findIndex(p=>p.note===arpNote.note)+1)%order.length}if(arpTimer===null)arpTick()}
   else{(held.get(key)||[]).forEach(c=>send([128+c,n,0]));const cs=[];for(let c=0;c<4;c++)if(send([144+c,n,v]))cs.push(c);held.set(key,cs)}
  }else if(t===128||t===144){
-  const played=physical.get(key);physical.delete(key);
+  const played=physical.get(key);physical.delete(key);if(!physical.size)stopScale();
   if(state.effects.arp){if(!physical.size){if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(true);arpIndex=0}}
   else{(held.get(key)||[]).forEach(c=>send([128+c,n,v||0]));held.delete(key);if(played)echoes(n,played.velocity)}
  }else if((t===176&&[1,64,66,67].includes(n))||t===224||t===208){for(let c=0;c<4;c++)send(t===208?[t+c,n]:[t+c,n,v])}
@@ -173,6 +183,7 @@ function cc(c,k,v){
 }
 function apply(){
  silence();cache.clear();
+ for(const c of [4,5]){send([176+c,0,0]);send([176+c,32,0]);send([192+c,0]);send([176+c,7,85]);send([176+c,11,127]);send([176+c,64,0])}
  presets[index][1].forEach(([pg,vol],i)=>{
   const c=i;
   for(const [k,v] of [[0,0],[32,0],[66,0],[67,0],[1,0]])send([176+c,k,v]);
@@ -234,7 +245,7 @@ function render(){
 function loadSound(s){
  state=structuredClone(s);index=s.index;
  state.layers ??= presets[index][1].map(p=>({volume:p[1],min:0,max:127,mute:false}));
- state.effects ??= effectDefaults();
+ state.effects={...effectDefaults(),...state.effects};
  $('saving').hidden=true;$('msg').textContent='';
  if(ready)apply();render();
 }
@@ -254,15 +265,43 @@ presets.forEach(([name,,bank],i)=>{
  group.append(new Option(name,i));
 });
 modes.forEach(([name],i)=>$('mode').add(new Option(name,i)));
+const pitchNames=['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const scaleTypes=[['mayor',[0,2,4,5,7,9,11]],['menor natural',[0,2,3,5,7,8,10]]];
+const noteStorage='casio.evolve.experiment.notes.v1';
+let captureNotes=false,heard=[],scaleEnabled=false,scaleTimer=null,scaleNote=null,scaleIndex=0,chosenScale='';
+try{const saved=JSON.parse(localStorage.getItem(noteStorage)||'[]');if(Array.isArray(saved))heard=saved.filter(n=>Number.isInteger(n)&&n>=0&&n<=127).slice(-64)}catch{}
+function recordNote(note){heard.push(note);if(heard.length>64)heard.shift();try{localStorage.setItem(noteStorage,JSON.stringify(heard))}catch{}renderAnalysis()}
+function candidates(){const classes=[...new Set(heard.map(n=>n%12))];if(classes.length<3)return [];return scaleTypes.flatMap(([type,steps])=>Array.from({length:12},(_,root)=>({type,steps,root,id:root+':'+type}))).filter(scale=>classes.every(n=>scale.steps.includes((n-scale.root+12)%12)))}
+function renderAnalysis(){
+ $('heardNotes').textContent=heard.length?'Notas ('+heard.length+'): '+heard.map(n=>pitchNames[n%12]).join(' · '):'Aún no hay notas.';
+ const classes=new Set(heard.map(n=>n%12)),matches=candidates();
+ const chords=[];for(let root=0;root<12;root++)for(const [name,third] of [['mayor',4],['menor',3]])if([root,(root+third)%12,(root+7)%12].every(n=>classes.has(n)))chords.push(pitchNames[root]+' '+name);
+ $('analysisResult').textContent=classes.size<3?'Toca al menos tres notas diferentes para buscar coincidencias.':(chords.length?'Tríadas posibles con las notas registradas: '+chords.join(', ')+'. ':'No aparece ninguna tríada completa. ')+(matches.length?'Escalas compatibles: '+matches.map(x=>pitchNames[x.root]+' '+x.type).join(', ')+'.':'Ninguna escala mayor o menor natural contiene todas las notas registradas.');
+ const select=$('scaleChoice');select.replaceChildren(new Option('Elige una escala compatible',''));matches.forEach(x=>select.add(new Option(pitchNames[x.root]+' '+x.type,x.id)));if(!matches.some(x=>x.id===chosenScale)){chosenScale='';scaleEnabled=false;stopScale()}select.value=chosenScale;renderScaleToggle();
+}
+function renderScaleToggle(){$('captureToggle').textContent=captureNotes?'Parar':'Empezar';$('captureToggle').setAttribute('aria-pressed',String(captureNotes));$('scaleToggle').textContent=scaleEnabled?'Desactivar':'Activar';$('scaleToggle').setAttribute('aria-pressed',String(scaleEnabled));$('scaleToggle').disabled=!chosenScale}
+function stopScale(){if(scaleTimer!==null)clearTimeout(scaleTimer);scaleTimer=null;if(scaleNote!==null)send([133,scaleNote,0]);scaleNote=null;scaleIndex=0}
+function scaleTick(){
+ scaleTimer=null;if(!scaleEnabled||!ready||paused||!physical.size)return stopScale();
+ if(scaleNote!==null)send([133,scaleNote,0]);const scale=candidates().find(x=>x.id===chosenScale);if(!scale)return stopScale();
+ const anchor=[...physical.values()].at(-1).note,available=[];for(let n=anchor;n<=Math.min(127,anchor+12);n++)if(scale.steps.includes((n-scale.root+12)%12))available.push(n);
+ if(!available.length)return stopScale();scaleNote=available[scaleIndex%available.length];scaleIndex++;send([149,scaleNote,72]);scaleTimer=setTimeout(scaleTick,60000/state.effects.bpm/2);
+}
+$('captureToggle').onclick=()=>{captureNotes=!captureNotes;renderScaleToggle()};
+$('clearNotes').onclick=()=>{heard=[];try{localStorage.removeItem(noteStorage)}catch{}renderAnalysis()};
+$('scaleChoice').onchange=()=>{stopScale();chosenScale=$('scaleChoice').value;scaleEnabled=false;renderScaleToggle()};
+$('scaleToggle').onclick=()=>{scaleEnabled=!scaleEnabled;if(!scaleEnabled)stopScale();else if(physical.size)scaleTick();renderScaleToggle()};
+renderAnalysis();
 function renderEffects(){
  const f=state.effects;
  for(const [id,on] of [['echoToggle',f.echo],['arpToggle',f.arp]]){$(id).textContent=on?'Desactivar':'Activar';$(id).setAttribute('aria-pressed',String(on))}
  for(const [id,value,suffix] of [['echoDelay',f.delay,' ms'],['echoCount',f.repeats,''],['arpSpeed',f.bpm,' BPM']]){$(id).value=value;$(id+'Value').textContent=value+suffix}
- $('arpDirection').value=f.direction;
+ $('arpDirection').value=f.direction;$('echoVoice').value=f.voice;
 }
-$('echoToggle').onclick=()=>{state.effects.echo=!state.effects.echo;if(!state.effects.echo)for(const n of [...echoJobs.keys(),...echoActive])clearEcho(n);renderEffects()};
+$('echoToggle').onclick=()=>{state.effects.echo=!state.effects.echo;if(!state.effects.echo)for(const n of [...echoJobs.keys(),...echoActive.keys()])clearEcho(n);renderEffects()};
 $('arpToggle').onclick=()=>{silence();state.effects.arp=!state.effects.arp;renderEffects()};
 for(const [id,key] of [['echoDelay','delay'],['echoCount','repeats'],['arpSpeed','bpm']])$(id).oninput=()=>{state.effects[key]=+$(id).value;renderEffects()};
+$('echoVoice').onchange=()=>{for(const n of [...echoJobs.keys(),...echoActive.keys()])clearEcho(n);state.effects.voice=$('echoVoice').value};
 $('arpDirection').onchange=()=>{state.effects.direction=$('arpDirection').value;arpIndex=0;arpDirectionStep=1};
 $('patch').onchange=()=>choose(+$('patch').value);
 $('mode').onchange=()=>vary(+$('mode').value);
@@ -283,7 +322,7 @@ function valid(s){
  Number.isInteger(s.index)&&!!presets[s.index]&&Number.isInteger(s.mode)&&!!modes[s.mode]&&
  Number.isInteger(s.depth)&&s.depth>=0&&s.depth<=100&&Number.isInteger(s.speed)&&s.speed>=25&&s.speed<=300&&
  typeof s.frozen==='boolean'&&vec(s.phase,0,1)&&vec(s.tone,-16,16)&&vec(s.ratio,.6,1.56)&&
- (s.effects===undefined||s.effects&&typeof s.effects.echo==='boolean'&&typeof s.effects.arp==='boolean'&&Number.isInteger(s.effects.delay)&&s.effects.delay>=150&&s.effects.delay<=1000&&Number.isInteger(s.effects.repeats)&&s.effects.repeats>=1&&s.effects.repeats<=4&&Number.isInteger(s.effects.bpm)&&s.effects.bpm>=60&&s.effects.bpm<=240&&['up','down','updown'].includes(s.effects.direction))&&
+ (s.effects===undefined||s.effects&&typeof s.effects.echo==='boolean'&&typeof s.effects.arp==='boolean'&&Number.isInteger(s.effects.delay)&&s.effects.delay>=150&&s.effects.delay<=1000&&Number.isInteger(s.effects.repeats)&&s.effects.repeats>=1&&s.effects.repeats<=4&&Number.isInteger(s.effects.bpm)&&s.effects.bpm>=60&&s.effects.bpm<=240&&['up','down','updown'].includes(s.effects.direction)&&(s.effects.voice===undefined||['layers','piano'].includes(s.effects.voice)))&&
  (s.layers===undefined||Array.isArray(s.layers)&&s.layers.length===4&&s.layers.every(l=>l&&['volume','min','max'].every(k=>Number.isInteger(l[k])&&l[k]>=0&&l[k]<=127)&&l.min<=l.max&&typeof l.mute==='boolean'));
 }
 function list(){
