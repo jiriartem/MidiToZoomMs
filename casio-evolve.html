@@ -20,33 +20,62 @@ nav button{font-size:21px;min-width:46px}label{display:block;margin:12px 0}outpu
 @media(max-width:520px){main{width:calc(100% - 20px);margin-top:10px}section,details{padding:12px}#layers{grid-template-columns:1fr}canvas{height:65px}nav select{min-width:0}.layer-head button{flex-shrink:0}}
 meter{width:100%;display:block}summary{font-size:14px;color:#bbd1e4}#msg{color:#ffd2a0;overflow-wrap:anywhere}
 a{color:#92efda}footer{line-height:1.75}button:disabled{opacity:.5}#saveName{width:100%}
+/* A stage of slow-moving blue and pink light. */
+body{background:#080d20;color:#f5f4ff;min-height:100dvh;overflow-x:hidden}
+body::before,body::after{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none;filter:blur(35px);opacity:.65;animation:drift 18s ease-in-out infinite alternate}
+body::before{background:radial-gradient(ellipse at 30% 35%,#1658b755,transparent 42%),radial-gradient(ellipse at 75% 65%,#a22c8555,transparent 43%)}
+body::after{background:radial-gradient(ellipse at 65% 30%,#ee66bc33,transparent 40%),radial-gradient(ellipse at 25% 80%,#3987ef44,transparent 40%);animation-duration:24s;animation-direction:alternate-reverse}
+@keyframes drift{from{transform:translate(-3%,-2%) rotate(-5deg)}to{transform:translate(4%,3%) rotate(5deg)}}
+main{width:min(720px,calc(100% - 28px));margin:16px auto 30px}.stage,.panel{position:relative;overflow:hidden;border:1px solid #6c89c351;background:linear-gradient(145deg,#172748e8,#1b1835ef);border-radius:24px;box-shadow:0 16px 55px #0006}
+.stage{padding:20px;margin-top:16px}.stage:before,.panel:before{content:"";position:absolute;inset:-80% -20%;pointer-events:none;opacity:.38;background:repeating-radial-gradient(ellipse at 25% 55%,transparent 0 42px,#6ba7ff25 44px,#ef7aca27 46px,transparent 49px 80px);animation:drift 20s ease-in-out infinite alternate}.stage>*,.panel>*{position:relative}
+h1{font-size:clamp(28px,7vw,46px)}#desc{min-height:1.4em}canvas{height:105px}#count,output,#status[data-ready=true]{color:#a7d8ff}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}.menu button{min-height:88px;text-align:left;font-weight:700;font-size:17px;padding:14px;background:linear-gradient(130deg,#283f69,#45345f);border:1px solid #aebfe14d}.menu button span{display:block;color:#d0d5ed;font-size:13px;font-weight:400;margin-top:5px}.menu button:last-child{grid-column:1/-1;min-height:70px}
+button,select,input[type=text]{background:#222a48;border-color:#8296c75c}button:hover,button[aria-pressed=true]{color:#ffe0f4;border-color:#ffb2e2}.primary{background:#a9d8ff;color:#152341}.primary:hover{color:#152341}input{accent-color:#e896d5}
+dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760px);padding:0;border:1px solid #8e9fdb88;border-radius:22px;background:#141d36;box-shadow:0 24px 80px #000b;overflow:auto}dialog::backdrop{background:#070b18c9;backdrop-filter:blur(6px)}.panel{padding:20px;border:0;border-radius:0;box-shadow:none;overflow:visible}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-20px;z-index:2;background:#19213bec;padding:4px 0 12px}.dialog-head h2{margin:0;font-size:22px}.close{min-width:46px;font-size:22px}.layer{background:#202a49;border-color:#7885b34d}.limits{background:#19223d;border-color:#7284b449}footer{margin-top:22px}a{color:#afd9ff}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffc0e8;outline-offset:3px}
+@media(max-width:520px){main{margin-top:12px}.stage{padding:16px}canvas{height:80px}.menu button{min-height:78px;font-size:16px}.panel{padding:16px}#layers{grid-template-columns:1fr}nav select{min-width:0}}
+@media(prefers-reduced-motion:reduce){body::before,body::after,.stage:before,.panel:before{animation:none}}
 </style>
-<main><header><b>CASIO / EVOLVE</b><button id="panic">Silenciar capas</button></header>
-<div class="row"><button id="connect">Conectar MIDI</button><span id="status" role="status">Buscando MIDI…</span></div>
-<details id="setup"><summary>Puertos MIDI y conexión</summary>
-<label>Entrada<select id="inp"></select></label><label>Salida<select id="out"></select></label>
-<p>Selecciona el CT-S1 en ambos puertos y mantén Local Control activado para escuchar el sonido elegido en el teclado. Evolve añade cuatro capas MIDI; todos los sonidos salen del Casio. Ajusta la mezcla con los volúmenes de las capas y el volumen general en el teclado. Usa una sola página MIDI a la vez.</p></details>
-<section class="hero"><div class="row spread"><small id="count"></small><button id="save" class="primary">☆ Guardar favorito</button></div>
-<h1 id="name" aria-live="polite"></h1><p id="desc"></p>
+<main>
+<header><b>CASIO / EVOLVE</b><button id="panic">Silenciar capas</button></header>
+<section class="stage" aria-label="Sonido actual">
+<small id="count"></small><h1 id="name" aria-live="polite"></h1><p id="desc"></p>
 <canvas id="scope" width="1000" height="160" aria-label="Movimiento de las cuatro capas"></canvas>
-<nav><button id="prev" aria-label="Preset anterior">−</button><select id="patch" aria-label="Preset"></select><button id="next" aria-label="Preset siguiente">+</button></nav>
+<div class="row"><button id="connect" class="primary">Conectar MIDI</button><span id="status" role="status">Buscando MIDI…</span></div>
+<div class="menu" aria-label="Apartados de Evolve">
+<button type="button" data-open="sounds">♫ Sonidos<span>Elegir una mezcla</span></button>
+<button type="button" data-open="mixer">☷ Mezclador<span>Volumen y capas</span></button>
+<button type="button" data-open="motion">〰 Evolución<span>Movimiento y color</span></button>
+<button type="button" data-open="favoriteDialog">★ Favoritos<span>Guardar y recuperar</span></button>
+<button type="button" data-open="setup">⚙ Conexión MIDI<span>Puertos y ayuda para el teclado</span></button>
+</div></section>
+<footer><a href="casio.html">Laboratorio</a> · <a href="casio-live.html">Casio Live</a></footer>
+</main>
+<dialog id="setup" aria-labelledby="setupTitle"><div class="panel"><div class="dialog-head"><h2 id="setupTitle">Conexión MIDI</h2><button class="close" data-close aria-label="Cerrar conexión">×</button></div>
+<label>Entrada<select id="inp"></select></label><label>Salida<select id="out"></select></label>
+<p>Selecciona el CT-S1 en ambos puertos y mantén Local Control activado para escuchar el sonido elegido en el teclado. Evolve añade cuatro capas MIDI; todos los sonidos salen del Casio. Ajusta la mezcla con los volúmenes de las capas y el volumen general en el teclado. Usa una sola página MIDI a la vez.</p></div></dialog>
+<dialog id="sounds" aria-labelledby="soundsTitle"><div class="panel"><div class="dialog-head"><h2 id="soundsTitle">Sonidos</h2><button class="close" data-close aria-label="Cerrar sonidos">×</button></div>
+<p>Elige una mezcla y toca para escucharla.</p><nav><button id="prev" aria-label="Preset anterior">−</button><select id="patch" aria-label="Preset"></select><button id="next" aria-label="Preset siguiente">+</button></nav></div></dialog>
+<dialog id="mixer" aria-labelledby="mixerTitle"><div class="panel"><div class="dialog-head"><h2 id="mixerTitle">Mezclador</h2><button class="close" data-close aria-label="Cerrar mezclador">×</button></div>
 <div class="native layer"><strong>🎹 Sonido del Casio</strong><p>Elige el sonido en el teclado y mantén Local Control activado. El volumen del Casio controla la salida general; ajusta las capas de abajo para mezclarlas con él.</p></div>
-<div id="layers" aria-label="Mezclador de capas"></div>
+<div id="layers" aria-label="Mezclador de capas"></div></div></dialog>
+<dialog id="motion" aria-labelledby="motionTitle"><div class="panel"><div class="dialog-head"><h2 id="motionTitle">Evolución</h2><button class="close" data-close aria-label="Cerrar evolución">×</button></div>
 <nav><button id="left" aria-label="Modificación anterior">←</button><select id="mode" aria-label="Modificación"></select><button id="right" aria-label="Modificación siguiente">→</button></nav>
 <label>Intensidad <output id="amount"></output><input type="range" min="0" max="100" id="depth"></label>
 <label>Velocidad <output id="speedVal"></output><input type="range" min="25" max="300" step="5" id="speed"></label>
 <div class="row"><button class="grow" id="freeze">Congelar</button><button class="grow" id="mutate">Mutar</button><button id="reset">Original</button></div>
-<p>Mantén un acorde para oír la evolución. Congelar fija el movimiento. Mutar cambia el color y los ciclos de las capas.</p></section>
-<section><div class="row spread"><b>★ Favoritos</b><small id="total"></small></div>
+<p>Mantén un acorde para oír la evolución. Congelar fija el movimiento. Mutar cambia el color y los ciclos de las capas.</p></div></dialog>
+<dialog id="favoriteDialog" aria-labelledby="favoritesTitle"><div class="panel"><div class="dialog-head"><h2 id="favoritesTitle">Favoritos <small id="total"></small></h2><button class="close" data-close aria-label="Cerrar favoritos">×</button></div>
+<button id="save" class="primary">☆ Guardar favorito</button>
 <div id="saving" hidden><label>Nombre<input type="text" maxlength="60" id="saveName"></label><button class="primary" id="confirmSave">Guardar copia</button> <button id="cancel">Cancelar</button></div>
 <nav><select id="fav" aria-label="Favoritos"></select><button id="recall">Cargar</button><button id="remove">Borrar</button></nav>
 <div class="row"><button id="export">Exportar</button><button id="import">Importar</button><input hidden type="file" id="file" accept=".json,application/json"></div>
-<p>Se guardan en este navegador. Exporta el archivo para llevar tus sonidos a otro dispositivo.</p><div id="msg" role="status"></div></section>
-<footer>+ / − Preset · ← / → Modificación · ↑ / ↓ Intensidad · Espacio Congelar · R Mutar · S Guardar<br>
-<a href="casio.html">Laboratorio</a> · <a href="casio-live.html">Casio Live</a></footer></main>
+<p>Se guardan en este navegador. Exporta el archivo para llevar tus sonidos a otro dispositivo.</p><div id="msg" role="status"></div></div></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+function openDialog(id){const dialog=$(id);if(!dialog.open)dialog.showModal()}
+document.querySelectorAll('[data-open]').forEach(button=>button.addEventListener('click',()=>openDialog(button.dataset.open)));
+document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
 const names=`Acoustic Grand Piano|Bright Acoustic Piano|Electric Grand Piano|Honky-tonk Piano|Electric Piano 1|Electric Piano 2|Harpsichord|Clavinet|Celesta|Glockenspiel|Music Box|Vibraphone|Marimba|Xylophone|Tubular Bells|Dulcimer|Drawbar Organ|Percussive Organ|Rock Organ|Church Organ|Reed Organ|Accordion|Harmonica|Tango Accordion|Nylon Guitar|Steel Guitar|Jazz Guitar|Clean Guitar|Muted Guitar|Overdriven Guitar|Distortion Guitar|Guitar Harmonics|Acoustic Bass|Fingered Bass|Picked Bass|Fretless Bass|Slap Bass 1|Slap Bass 2|Synth Bass 1|Synth Bass 2|Violin|Viola|Cello|Contrabass|Tremolo Strings|Pizzicato Strings|Orchestral Harp|Timpani|String Ensemble 1|String Ensemble 2|Synth Strings 1|Synth Strings 2|Choir Aahs|Voice Oohs|Synth Voice|Orchestra Hit|Trumpet|Trombone|Tuba|Muted Trumpet|French Horn|Brass Section|Synth Brass 1|Synth Brass 2|Soprano Sax|Alto Sax|Tenor Sax|Baritone Sax|Oboe|English Horn|Bassoon|Clarinet|Piccolo|Flute|Recorder|Pan Flute|Blown Bottle|Shakuhachi|Whistle|Ocarina|Square Lead|Saw Lead|Calliope Lead|Chiff Lead|Charang Lead|Voice Lead|Fifths Lead|Bass + Lead|New Age Pad|Warm Pad|Polysynth Pad|Choir Pad|Bowed Pad|Metallic Pad|Halo Pad|Sweep Pad|Rain FX|Soundtrack FX|Crystal FX|Atmosphere FX|Brightness FX|Goblins FX|Echoes FX|Sci-fi FX|Sitar|Banjo|Shamisen|Koto|Kalimba|Bag Pipe|Fiddle|Shanai|Tinkle Bell|Agogo|Steel Drums|Woodblock|Taiko Drum|Melodic Tom|Synth Drum|Reverse Cymbal|Guitar Fret Noise|Breath Noise|Seashore|Bird Tweet|Telephone Ring|Helicopter|Applause|Gunshot`.split('|');
 // Programa GM, volumen, ataque, cola, filtro y periodo en segundos.
 const presets=[
@@ -181,7 +210,7 @@ $('speed').oninput=()=>{state.speed=+$('speed').value;render()};
 $('freeze').onclick=()=>{state.frozen=!state.frozen;render()};
 $('reset').onclick=()=>choose(index);$('mutate').onclick=mutate;
 $('panic').onclick=()=>{silence();for(let c=0;c<4;c++){send([176+c,66,0]);send([176+c,67,0])}};
-$('connect').onclick=()=>{$('setup').open=true;connect()};
+$('connect').onclick=()=>{openDialog('setup');connect()};
 $('inp').onchange=refresh;$('out').onchange=refresh;
 const storageKey='casio.evolve.v1';
 let favorites=[];
@@ -251,11 +280,12 @@ $('file').onchange=async()=>{
 document.addEventListener('keydown',e=>{
  if(e.key===" "&&e.target.matches("button,summary"))return;
  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches('select,input,textarea,[contenteditable]'))return;
+ if(document.querySelector('dialog[open]'))return;
  const k=e.key.toLowerCase();
  const id={'+':'next','-':'prev',arrowleft:'left',arrowright:'right',' ':'freeze',s:'save',r:'mutate'}[k];
  if(k==='arrowup'||k==='arrowdown'){
   e.preventDefault();state.depth=Math.max(0,Math.min(100,state.depth+(k==='arrowup'?5:-5)));render();
- }else if(id){e.preventDefault();$(id).click()}
+ }else if(id){e.preventDefault();if(id==='save')openDialog('favoriteDialog');$(id).click()}
 });
 window.addEventListener('pagehide',()=>{paused=true;releasePorts();if(input)input.onmidimessage=null});
 window.addEventListener('pageshow',()=>{if(paused){paused=false;refresh();if(input)input.onmidimessage=route;if(ready)apply()}});
