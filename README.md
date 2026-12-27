@@ -1,25 +1,36 @@
 # MidiToZoomMs
 
-MidiToZoomMs sends MIDI Program Change messages to and from Zoom MultiStomp pedals. It also includes two standalone Web MIDI pages for the **Casio CT-S1 and similar MIDI keyboards**. You can try sounds, layer instruments or split the keyboard without connecting a Zoom pedal.
+MidiToZoomMs sends MIDI Program Change messages to and from Zoom MultiStomp pedals. It also includes three standalone Web MIDI pages for the **Casio CT-S1 and similar MIDI keyboards**. You can try sounds, layer instruments or split the keyboard without connecting a Zoom pedal.
+
+## Public pages
+
+- [Zoom MultiStomp editor](https://jiriartem.github.io/MidiToZoomMs/)
+- [Casio editor and 16-channel mixer](https://jiriartem.github.io/MidiToZoomMs/casio.html)
+- [Casio Live](https://jiriartem.github.io/MidiToZoomMs/casio-live.html)
+- [Casio Evolve](https://jiriartem.github.io/MidiToZoomMs/casio-evolve.html)
 
 ## Connecting a Casio CT-S1 or another MIDI keyboard
 
 1. Connect the keyboard to your computer with a USB data cable or a MIDI interface and turn it on.
-2. Serve the project over HTTPS or localhost. For example, from the project folder run `python -m http.server 8000 --bind 127.0.0.1` and open [the editor](http://127.0.0.1:8000/casio.html) in a browser with Web MIDI support.
+2. Open the public [Casio editor](https://jiriartem.github.io/MidiToZoomMs/casio.html) in a browser with Web MIDI support.
 3. Click **Conectar MIDI**, grant MIDI access and choose the keyboard under **Salida**. Click **Probar acorde**. Listen through the keyboard's speakers or headphones. MIDI carries instructions, not audio.
 4. To play layers from the keys, select the keyboard under **Entrada** too. Turn **Local Control** off on the keyboard to avoid doubled notes, then enable **Reenviar notas del teclado a la salida**. Avoid MIDI feedback loops. Restore Local Control when you finish playing through the browser.
 
 If you use a controller without built-in sounds, select it as **Entrada** and a separate sound module as **Salida**. Layers need a multitimbral receiver. General MIDI names are a guide and bank numbers, sounds and supported controls vary by model.
 
-### [Editor and 16-channel mixer](casio.html)
+### [Editor and 16-channel mixer](https://jiriartem.github.io/MidiToZoomMs/casio.html)
 
 Choose a channel, bank (MSB/LSB) and program, then click **Aplicar banco y programa**. The numeric keypad **+ / −** changes the program on the selected channel.
 
 Under **Estudio de bandas sonoras**, select **Melancolía** and click **Cargar preset** to layer piano and strings. Try **Bajo / piano (split)** for bass below MIDI note 60 and piano from 60 upwards. Each channel has its own program, bank, volume, pan and note range. Click **Aplicar mezcla** to send your settings.
 
-### [Casio Live](casio-live.html)
+### [Casio Live](https://jiriartem.github.io/MidiToZoomMs/casio-live.html)
 
-For performance, open [Casio Live locally](http://127.0.0.1:8000/casio-live.html) instead of the editor. Keep Local Control off and check **Entrada** and **Salida** under **Ajustes MIDI**. Live routes notes automatically. Use **+ / −** on screen or on the numeric keypad to cycle through 11 presets. Live retries the MIDI connection automatically. If notes hang, click **Silenciar**.
+For performance, open [Casio Live](https://jiriartem.github.io/MidiToZoomMs/casio-live.html) instead of the editor. Keep Local Control off and check **Entrada** and **Salida** under **Ajustes MIDI**. Live routes notes automatically. Use **+ / −** on screen or on the numeric keypad to cycle through 11 presets. Live retries the MIDI connection automatically. If notes hang, click **Silenciar**.
+
+### [Casio Evolve](https://jiriartem.github.io/MidiToZoomMs/casio-evolve.html)
+
+Evolve combines the tone selected on the keyboard with four moving MIDI layers. Keep **Local Control** on to hear the keyboard's own tone, select MIDI input and output, and adjust each layer's volume, mute and evolution limits. Keyboard volume controls the overall output. Presets include strings, oboe, tuba, celesta and harp. Favorites are stored in the browser and can be exported or imported.
 
 ## Zoom MultiStomp
 
@@ -42,7 +53,7 @@ This is still a very tentative version for the confirmation of MIDI related func
 
 ## Install
 * **Online version** :  
-The application starts just by accessing it with **Chrome**, so installation is not required.
+Open the [public Zoom editor](https://jiriartem.github.io/MidiToZoomMs/) with **Chrome**; no installation is required.
 
 * **Stand-alone version** :  
 
@@ -77,7 +88,7 @@ Standard Node.js workflow, clone this repo and run:
 npm install
 npm start
 ```
-As per the output, open a Browser and visit [http://localhost:3000](http://localhost:3000)
+As per the output, open a Browser and visit `http://localhost:3000`
 
 ### Via Other local web servers
 
