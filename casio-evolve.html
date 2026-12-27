@@ -54,6 +54,7 @@ dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760
 </main>
 <dialog id="setup" aria-labelledby="setupTitle"><div class="panel"><div class="dialog-head"><h2 id="setupTitle">Conexión MIDI</h2><button class="close" data-close aria-label="Cerrar conexión">×</button></div>
 <label>Entrada<select id="inp"></select></label><label>Salida<select id="out"></select></label>
+<button id="reconnect" type="button">Comprobar conexión MIDI</button><p id="midiActivity" role="status">Aún no se han recibido notas MIDI.</p>
 <p>Selecciona el CT-S1 en ambos puertos y mantén Local Control activado para escuchar el sonido elegido en el teclado. Evolve añade cuatro capas MIDI; todos los sonidos salen del Casio. Ajusta la mezcla con los volúmenes de las capas y el volumen general en el teclado. Usa una sola página MIDI a la vez.</p></div></dialog>
 <dialog id="sounds" aria-labelledby="soundsTitle"><div class="panel"><div class="dialog-head"><h2 id="soundsTitle">Sonidos</h2><button class="close" data-close aria-label="Cerrar sonidos">×</button></div>
 <p>Elige una mezcla y toca para escucharla.</p><nav><button id="prev" aria-label="Preset anterior">−</button><select id="patch" aria-label="Preset"></select><button id="next" aria-label="Preset siguiente">+</button></nav></div></dialog>
@@ -118,6 +119,7 @@ const presets=[
 const modes=[['Natural',0,0,50,0],['Sumergido',-19,13,91,9],['Cristal',16,0,75,5],['Bruma',-7,18,109,17],['Percusivo',8,-21,23,-14],['Órbita',2,5,85,5]];
 const colors=['#90ead5','#b4adff','#ffbf86','#8acaff'];
 let midi=null,input=null,output=null,busy=false,index=0,ready=false;
+const selectedPorts={inp:null,out:null};let receivedNotes=0;
 const held=new Map();
 function send(d){try{if(output&&output.state==='connected'){output.send(d);return true}}catch(e){status(e.message,false)}return false}
 function status(s,ok){$('status').textContent=s;$('status').dataset.ready=ok}
@@ -153,6 +155,7 @@ function arpTick(){
 function route(e){
  if(!ready)return;const d=e.data,t=d[0]&240,n=d[1],v=d[2],key=(d[0]&15)+':'+n;
  if(t===144&&v>0){
+  receivedNotes++;$('midiActivity').textContent='Notas MIDI recibidas: '+receivedNotes+' · última nota: '+n;
   if(captureNotes)recordNote(n);
   const previousCount=physical.size;clearEcho(n);physical.set(key,{note:n,velocity:v});
   if(scaleEnabled&&scaleTimer===null)scaleTick();
@@ -164,8 +167,33 @@ function route(e){
   else{(held.get(key)||[]).forEach(c=>send([128+c,n,v||0]));held.delete(key);if(played)echoes(n,played.velocity)}
  }else if((t===176&&[1,64,66,67].includes(n))||t===224||t===208){for(let c=0;c<4;c++)send(t===208?[t+c,n]:[t+c,n,v])}
 }
-function refresh(){if(!midi||paused)return;const oldIn=input,oldOut=output;for(const [id,ports] of [['inp',midi.inputs],['out',midi.outputs]]){const el=$(id),old=el.value,ps=[...ports.values()].filter(p=>p.state==='connected');el.replaceChildren(new Option('—', ''));ps.forEach(p=>el.add(new Option(p.name||p.id,p.id)));el.value=ps.some(p=>p.id===old)?old:(ps.find(p=>/casio|ct-s1/i.test(p.name||''))|| (ps.length===1?ps[0]:null))?.id||''}const ni=midi.inputs.get($('inp').value)||null,no=midi.outputs.get($('out').value)||null;if(ni!==oldIn||no!==oldOut){releasePorts();if(oldIn)oldIn.onmidimessage=null;input=ni;output=no;if(input)input.onmidimessage=route;ready=!!(input&&output);if(ready)apply()}else ready=!!(input&&output);status(ready?'MIDI conectado · '+(output.name||'Casio'):'Esperando entrada y salida MIDI…',ready)}
-async function connect(){if(busy)return;if(midi){refresh();return}if(!navigator.requestMIDIAccess){status('Web MIDI no disponible · usa Chrome y HTTPS',false);return}busy=true;try{midi=await navigator.requestMIDIAccess();midi.onstatechange=refresh;refresh()}catch(e){status('Esperando permiso MIDI · pulsa Conectar si es necesario',false)}finally{busy=false}}
+function refresh(){
+ if(!midi||paused)return;
+ const oldIn=input,oldOut=output;
+ for(const [id,ports] of [['inp',midi.inputs],['out',midi.outputs]]){
+  const el=$(id),ps=[...ports.values()].filter(p=>p.state==='connected'),wanted=selectedPorts[id];
+  el.replaceChildren(new Option(wanted&&!ps.some(p=>p.id===wanted)?'Puerto desconectado · esperando reconexión':'—',''));
+  ps.forEach(p=>el.add(new Option(p.name||p.id,p.id)));
+  if(wanted)el.value=ps.some(p=>p.id===wanted)?wanted:'';
+  else{const candidate=ps.find(p=>/casio|ct-s1/i.test(p.name||''))||(ps.length===1?ps[0]:null);el.value=candidate?.id||'';if(candidate)selectedPorts[id]=candidate.id}
+ }
+ const ni=midi.inputs.get($('inp').value)||null,no=midi.outputs.get($('out').value)||null;
+ if(ni!==oldIn||no!==oldOut){
+  releasePorts();if(oldIn)oldIn.onmidimessage=null;input=ni;output=no;
+  if(input)input.onmidimessage=route;ready=!!(input&&output);if(ready)apply();
+ }else ready=!!(input&&output);
+ if(ready)status('MIDI conectado · '+(input.name||'entrada')+' → '+(output.name||'salida'),true);
+ else if(!input&&!output)status('Esperando entrada y salida MIDI…',false);
+ else status('Esperando '+(!input?'entrada':'salida')+' MIDI…',false);
+}
+async function connect(){
+ if(busy)return;if(midi){refresh();return}
+ if(!navigator.requestMIDIAccess){status('Web MIDI no disponible · usa Chrome y HTTPS',false);return}
+ busy=true;status('Solicitando acceso MIDI…',false);
+ try{midi=await navigator.requestMIDIAccess();midi.onstatechange=refresh;refresh()}
+ catch(e){status(e.name==='NotAllowedError'?'Permiso MIDI denegado · revisa los permisos del navegador':'No se pudo acceder a MIDI · vuelve a conectar',false)}
+ finally{busy=false}
+}
 const clamp=x=>Math.max(0,Math.min(127,Math.round(x)));
 const tau=Math.PI*2;
 let state,cache=new Map(),paused=false;
@@ -313,7 +341,8 @@ $('freeze').onclick=()=>{state.frozen=!state.frozen;render()};
 $('reset').onclick=()=>choose(index);$('mutate').onclick=mutate;
 $('panic').onclick=()=>{silence();for(let c=0;c<4;c++){send([176+c,66,0]);send([176+c,67,0])}};
 $('connect').onclick=()=>{openDialog('setup');connect()};
-$('inp').onchange=refresh;$('out').onchange=refresh;
+$('reconnect').onclick=connect;
+for(const id of ['inp','out'])$(id).onchange=()=>{selectedPorts[id]=$(id).value||null;refresh()};
 const storageKey='casio.evolve.v1';
 let favorites=[];
 function valid(s){
