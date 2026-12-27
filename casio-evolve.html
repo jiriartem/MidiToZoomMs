@@ -15,20 +15,23 @@ h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.04em;margin:10px 0 0;font-wei
 #desc{margin:6px 0}#status{font-size:13px;color:#ffcb98}#status[data-ready=true],#count,output{color:#92efda}
 canvas{display:block;width:100%;height:100px}nav{margin:12px 0}nav select,.grow{flex:1}
 nav button{font-size:21px;min-width:46px}label{display:block;margin:12px 0}output{float:right}input[type=range],label select{width:100%;display:block;margin-top:8px}
-#layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px}
+#layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:14px}
+.layer{padding:12px;border:1px solid #354658;border-radius:14px;background:#172330;min-width:0}.layer-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.layer-head strong{overflow-wrap:anywhere}.layer button{min-width:46px}.layer label{margin:10px 0}.layer output{float:right}.layer input[type=range]{margin-top:4px}.limits{margin:6px 0 0;padding:9px;border-radius:10px}.native{margin:12px 0}.native p{margin:6px 0}
+@media(max-width:520px){main{width:calc(100% - 20px);margin-top:10px}section,details{padding:12px}#layers{grid-template-columns:1fr}canvas{height:65px}nav select{min-width:0}.layer-head button{flex-shrink:0}}
 meter{width:100%;display:block}summary{font-size:14px;color:#bbd1e4}#msg{color:#ffd2a0;overflow-wrap:anywhere}
 a{color:#92efda}footer{line-height:1.75}button:disabled{opacity:.5}#saveName{width:100%}
 </style>
-<main><header><b>CASIO / EVOLVE</b><button id="panic">Silenciar</button></header>
+<main><header><b>CASIO / EVOLVE</b><button id="panic">Silenciar capas</button></header>
 <div class="row"><button id="connect">Conectar MIDI</button><span id="status" role="status">Buscando MIDI…</span></div>
 <details id="setup"><summary>Puertos MIDI y conexión</summary>
 <label>Entrada<select id="inp"></select></label><label>Salida<select id="out"></select></label>
-<p>Selecciona el CT-S1 en ambos puertos y desactiva Local Control para evitar notas dobles. Usa una sola página MIDI a la vez. El sonido sale del teclado. Activa de nuevo Local Control al terminar.</p></details>
+<p>Selecciona el CT-S1 en ambos puertos y mantén Local Control activado para escuchar el sonido elegido en el teclado. Evolve añade cuatro capas MIDI; todos los sonidos salen del Casio. Ajusta la mezcla con los volúmenes de las capas y el volumen general en el teclado. Usa una sola página MIDI a la vez.</p></details>
 <section class="hero"><div class="row spread"><small id="count"></small><button id="save" class="primary">☆ Guardar favorito</button></div>
 <h1 id="name" aria-live="polite"></h1><p id="desc"></p>
 <canvas id="scope" width="1000" height="160" aria-label="Movimiento de las cuatro capas"></canvas>
-<div id="layers"></div>
 <nav><button id="prev" aria-label="Preset anterior">−</button><select id="patch" aria-label="Preset"></select><button id="next" aria-label="Preset siguiente">+</button></nav>
+<div class="native layer"><strong>🎹 Sonido del Casio</strong><p>Elige el sonido en el teclado y mantén Local Control activado. El volumen del Casio controla la salida general; ajusta las capas de abajo para mezclarlas con él.</p></div>
+<div id="layers" aria-label="Mezclador de capas"></div>
 <nav><button id="left" aria-label="Modificación anterior">←</button><select id="mode" aria-label="Modificación"></select><button id="right" aria-label="Modificación siguiente">→</button></nav>
 <label>Intensidad <output id="amount"></output><input type="range" min="0" max="100" id="depth"></label>
 <label>Velocidad <output id="speedVal"></output><input type="range" min="25" max="300" step="5" id="speed"></label>
@@ -58,7 +61,10 @@ const presets=[
  ['Tubo de vapor',[[76,66,61,71,60,8],[75,46,66,74,54,13],[121,31,55,62,69,5],[79,45,73,79,64,19]],'Aire y tubos','Soplo de botella y silbido de tubo. Prueba notas cortas.'],
  ['Caldera',[[77,64,57,68,57,7],[72,38,64,73,59,11],[93,37,78,85,52,18],[121,29,60,69,64,4]],'Aire y tubos','Aire áspero sobre una resonancia metálica.'],
  ['Flautas de vidrio',[[73,70,64,72,68,11],[98,40,59,76,72,7],[76,43,71,80,58,17],[94,40,83,88,56,23]],'Aire y tubos','Flauta clara y reflejos de cristal.'],
- ['Órgano de niebla',[[19,58,70,79,52,19],[20,42,76,84,57,27],[74,39,71,82,61,13],[91,43,87,90,50,33]],'Aire y tubos','Tubos de iglesia y un coro lejano.']
+ ['Órgano de niebla',[[19,58,70,79,52,19],[20,42,76,84,57,27],[74,39,71,82,61,13],[91,43,87,90,50,33]],'Aire y tubos','Tubos de iglesia y un coro lejano.'],
+ ['Cuerdas y celesta',[[48,80,74,84,62,24],[49,65,80,88,56,31],[8,58,62,75,72,13],[46,54,67,80,68,19]],'Clásicos y cristal','Cuerdas envolventes con celesta y arpa.'],
+ ['Jardín de cámara',[[68,72,68,80,60,23],[42,64,76,85,56,31],[46,55,65,79,70,17],[8,45,62,74,72,11]],'Clásicos y cristal','Oboe y violonchelo entre arpa y celesta.'],
+ ['Órbita de viento',[[58,70,70,82,56,29],[68,58,68,80,62,21],[48,61,78,87,57,33],[8,42,63,76,72,15]],'Clásicos y cristal','Tuba y oboe con cuerdas y destellos de celesta.']
 ];
 const modes=[['Natural',0,0,50,0],['Sumergido',-19,13,91,9],['Cristal',16,0,75,5],['Bruma',-7,18,109,17],['Percusivo',8,-21,23,-14],['Órbita',2,5,85,5]];
 const colors=['#90ead5','#b4adff','#ffbf86','#8acaff'];
@@ -87,9 +93,10 @@ function cc(c,k,v){
 }
 function apply(){
  silence();cache.clear();
- presets[index][1].forEach(([pg,vol],c)=>{
+ presets[index][1].forEach(([pg,vol],i)=>{
+  const c=i;
   for(const [k,v] of [[0,0],[32,0],[66,0],[67,0],[1,0]])send([176+c,k,v]);
-  send([224+c,0,64]);send([192+c,pg]);cc(c,7,vol);
+  send([224+c,0,64]);send([192+c,pg]);cc(c,7,state.layers[i].volume);
  });
  shape();
 }
@@ -102,16 +109,25 @@ function shape(){
 }
 const ctx=$('scope').getContext('2d');
 const bars=colors.map((color,c)=>{
- const box=document.createElement('div'),label=document.createElement('span'),bar=document.createElement('meter');
- label.style.color=color;bar.max=127;bar.setAttribute('aria-label','Expresión '+(c+1));box.append(label,bar);$('layers').append(box);return {label,bar};
+ const box=document.createElement('div');box.className='layer';
+ box.innerHTML=`<div class="layer-head"><strong></strong><button type="button" aria-pressed="false">Silenciar</button></div><meter min="0" max="127"></meter><label>Volumen <output></output><input type="range" min="0" max="127"></label><details class="limits"><summary>Límites de evolución</summary><label>Mínimo <output></output><input type="range" min="0" max="127"></label><label>Máximo <output></output><input type="range" min="0" max="127"></label></details>`;
+ const label=box.querySelector('strong'),button=box.querySelector('button'),bar=box.querySelector('meter'),inputs=[...box.querySelectorAll('input')],outputs=[...box.querySelectorAll('output')];
+ label.style.color=color;bar.setAttribute('aria-label','Expresión de la capa '+(c+1));
+ button.onclick=()=>{state.layers[c].mute=!state.layers[c].mute;updateMixer();frame(0)};
+ inputs.forEach((el,i)=>el.oninput=()=>{const layer=state.layers[c],value=+el.value;if(i===0)layer.volume=value;if(i===1){layer.min=value;layer.max=Math.max(layer.max,value)}if(i===2){layer.max=value;layer.min=Math.min(layer.min,value)}updateMixer();frame(0)});
+ $('layers').append(box);return {label,bar,button,inputs,outputs};
 });
+function updateMixer(){
+ state.layers.forEach((layer,c)=>{const b=bars[c];b.button.textContent=layer.mute?'Activar':'Silenciar';b.button.setAttribute('aria-pressed',String(layer.mute));b.button.setAttribute('aria-label',(layer.mute?'Activar ':'Silenciar ')+names[presets[index][1][c][0]]);[layer.volume,layer.min,layer.max].forEach((value,i)=>{b.inputs[i].value=value;b.outputs[i].textContent=value;b.inputs[i].setAttribute('aria-label',['Volumen de ','Mínimo de evolución de ','Máximo de evolución de '][i]+names[presets[index][1][c][0]])});cc(c,7,layer.volume)});
+}
 function frame(dt){
  const a=state.depth/100;
  ctx.clearRect(0,0,1000,160);
  presets[index][1].forEach((p,c)=>{
   if(!state.frozen)state.phase[c]=(state.phase[c]+dt*state.speed/100*state.ratio[c]/p[5])%1;
   const x=state.phase[c]*tau,w=Math.sin(x),s=Math.cos(x),amp=c===0?15:43;
-  const level=108-a*amp*(1-w);
+  const layer=state.layers[c], raw=108-a*amp*(1-w);
+  const level=layer.mute?0:layer.min+(layer.max-layer.min)*raw/127;
   cc(c,11,level);cc(c,74,p[4]+modes[state.mode][1]+state.tone[c]+a*21*s);
   cc(c,10,64+(c%2?1:-1)*10+a*(state.mode===5?50:29)*Math.sin(x+c));
   bars[c].bar.value=clamp(level);
@@ -126,6 +142,7 @@ function render(){
  $('name').textContent=state.title||name;
  $('desc').textContent=(state.title?name+' · ':'')+desc;
  parts.forEach((p,c)=>bars[c].label.textContent=names[p[0]]);
+ updateMixer();
  $('patch').value=index;$('mode').value=state.mode;
  $('depth').value=state.depth;$('amount').textContent=state.depth+' %';
  $('speed').value=state.speed;$('speedVal').textContent=(state.speed/100).toFixed(2)+' ×';
@@ -135,6 +152,7 @@ function render(){
 }
 function loadSound(s){
  state=structuredClone(s);index=s.index;
+ state.layers ??= presets[index][1].map(p=>({volume:p[1],min:0,max:127,mute:false}));
  $('saving').hidden=true;$('msg').textContent='';
  if(ready)apply();render();
 }
@@ -172,7 +190,8 @@ function valid(s){
  return s&&typeof s.title==='string'&&s.title.trim().length>0&&s.title.length<=60&&
  Number.isInteger(s.index)&&!!presets[s.index]&&Number.isInteger(s.mode)&&!!modes[s.mode]&&
  Number.isInteger(s.depth)&&s.depth>=0&&s.depth<=100&&Number.isInteger(s.speed)&&s.speed>=25&&s.speed<=300&&
- typeof s.frozen==='boolean'&&vec(s.phase,0,1)&&vec(s.tone,-16,16)&&vec(s.ratio,.6,1.56);
+ typeof s.frozen==='boolean'&&vec(s.phase,0,1)&&vec(s.tone,-16,16)&&vec(s.ratio,.6,1.56)&&
+ (s.layers===undefined||Array.isArray(s.layers)&&s.layers.length===4&&s.layers.every(l=>l&&['volume','min','max'].every(k=>Number.isInteger(l[k])&&l[k]>=0&&l[k]<=127)&&l.min<=l.max&&typeof l.mute==='boolean'));
 }
 function list(){
  $('fav').replaceChildren();
