@@ -45,6 +45,7 @@ dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760
 <button type="button" data-open="sounds">♫ Sonidos<span>Elegir una mezcla</span></button>
 <button type="button" data-open="mixer">☷ Mezclador<span>Volumen y capas</span></button>
 <button type="button" data-open="motion">〰 Evolución<span>Movimiento y color</span></button>
+<button type="button" data-open="effects">✦ Efectos<span>Ecos y arpegios</span></button>
 <button type="button" data-open="favoriteDialog">★ Favoritos<span>Guardar y recuperar</span></button>
 <button type="button" data-open="setup">⚙ Conexión MIDI<span>Puertos y ayuda para el teclado</span></button>
 </div></section>
@@ -64,6 +65,17 @@ dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760
 <label>Velocidad <output id="speedVal"></output><input type="range" min="25" max="300" step="5" id="speed"></label>
 <div class="row"><button class="grow" id="freeze">Congelar</button><button class="grow" id="mutate">Mutar</button><button id="reset">Original</button></div>
 <p>Mantén un acorde para oír la evolución. Congelar fija el movimiento. Mutar cambia el color y los ciclos de las capas.</p></div></dialog>
+<dialog id="effects" aria-labelledby="effectsTitle"><div class="panel"><div class="dialog-head"><h2 id="effectsTitle">Ecos y arpegios</h2><button class="close" data-close aria-label="Cerrar efectos">×</button></div>
+<p>Los efectos actúan sobre las cuatro capas MIDI. El sonido elegido en el propio Casio sigue sonando directamente.</p>
+<div class="layer"><div class="layer-head"><strong>Eco de notas</strong><button id="echoToggle" aria-pressed="false">Activar</button></div>
+<p>Repite las notas con menos intensidad después de soltarlas. Es un eco MIDI, no una reverberación de audio.</p>
+<label>Tiempo entre ecos <output id="echoDelayValue"></output><input type="range" id="echoDelay" min="150" max="1000" step="50"></label>
+<label>Repeticiones <output id="echoCountValue"></output><input type="range" id="echoCount" min="1" max="4"></label></div>
+<div class="layer"><div class="layer-head"><strong>Arpegiador</strong><button id="arpToggle" aria-pressed="false">Activar</button></div>
+<p>Mantén varias teclas pulsadas para escuchar sus notas una a una. En el Casio se seguirá oyendo el acorde directo si Local Control está activado.</p>
+<label>Velocidad <output id="arpSpeedValue"></output><input type="range" id="arpSpeed" min="60" max="240" step="5"></label>
+<label>Recorrido<select id="arpDirection"><option value="up">Ascendente</option><option value="down">Descendente</option><option value="updown">Sube y baja</option></select></label></div>
+</div></dialog>
 <dialog id="favoriteDialog" aria-labelledby="favoritesTitle"><div class="panel"><div class="dialog-head"><h2 id="favoritesTitle">Favoritos <small id="total"></small></h2><button class="close" data-close aria-label="Cerrar favoritos">×</button></div>
 <button id="save" class="primary">☆ Guardar favorito</button>
 <div id="saving" hidden><label>Nombre<input type="text" maxlength="60" id="saveName"></label><button class="primary" id="confirmSave">Guardar copia</button> <button id="cancel">Cancelar</button></div>
@@ -101,8 +113,47 @@ let midi=null,input=null,output=null,busy=false,index=0,ready=false;
 const held=new Map();
 function send(d){try{if(output&&output.state==='connected'){output.send(d);return true}}catch(e){status(e.message,false)}return false}
 function status(s,ok){$('status').textContent=s;$('status').dataset.ready=ok}
-function silence(){held.clear();if(output)for(let c=0;c<16;c++){send([176+c,64,0]);send([176+c,123,0]);send([176+c,120,0])}}
-function route(e){if(!ready)return;const d=e.data,t=d[0]&240,n=d[1],v=d[2],key=(d[0]&15)+':'+n;const p=presets[index][1];if(t===144&&v>0){(held.get(key)||[]).forEach(c=>send([128+c,n,0]));const cs=[];p.forEach((x,c)=>{if(send([144+c,n,v]))cs.push(c)});held.set(key,cs)}else if(t===128||t===144){(held.get(key)||[]).forEach(c=>send([128+c,n,v||0]));held.delete(key)}else if((t===176&&[1,64,66,67].includes(n))||t===224||t===208){p.forEach((x,c)=>send(t===208?[t+c,n]:[t+c,n,v]))}}
+// Each scheduled note has a matching note-off. Retriggering a pitch cancels its echoes.
+const effectDefaults=()=>({echo:false,delay:350,repeats:3,arp:false,bpm:120,direction:'up'});
+const physical=new Map(),echoJobs=new Map(),echoActive=new Set();
+let arpTimer=null,arpNote=null,arpIndex=0,arpDirectionStep=1;
+function noteOn(n,v){for(let c=0;c<4;c++)send([144+c,n,v])}
+function noteOff(n){for(let c=0;c<4;c++)send([128+c,n,0])}
+function clearEcho(n){const jobs=echoJobs.get(n);if(jobs)jobs.forEach(clearTimeout);echoJobs.delete(n);if(echoActive.delete(n))noteOff(n)}
+function later(n,fn,ms){const jobs=echoJobs.get(n)||new Set();echoJobs.set(n,jobs);const id=setTimeout(()=>{jobs.delete(id);if(!jobs.size)echoJobs.delete(n);fn()},ms);jobs.add(id)}
+function echoes(n,v){
+ if(!state.effects.echo)return;clearEcho(n);
+ const {delay,repeats}=state.effects;
+ for(let i=1;i<=repeats;i++)later(n,()=>{
+  if(!ready||paused||[...physical.values()].some(p=>p.note===n)||arpNote?.note===n)return;
+  const velocity=Math.max(1,Math.round(v*Math.pow(.58,i)));noteOn(n,velocity);echoActive.add(n);
+  later(n,()=>{if(echoActive.delete(n))noteOff(n)},Math.min(140,delay-30));
+ },delay*i);
+}
+function endArp(withEcho){if(!arpNote)return;const {note,velocity}=arpNote;arpNote=null;noteOff(note);if(withEcho)echoes(note,velocity)}
+function stopEffects(){if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(false);for(const n of [...echoJobs.keys(),...echoActive])clearEcho(n);physical.clear();arpIndex=0;arpDirectionStep=1}
+function silence(){stopEffects();held.clear();if(output)for(let c=0;c<16;c++){send([176+c,64,0]);send([176+c,123,0]);send([176+c,120,0])}}
+function arpTick(){
+ arpTimer=null;if(!ready||paused||!state.effects.arp||!physical.size){endArp(true);return}
+ endArp(true);const notes=[...physical.values()].sort((a,b)=>a.note-b.note);
+ if(state.effects.direction==='down')notes.reverse();
+ arpIndex=Math.max(0,Math.min(arpIndex,notes.length-1));const current=notes[arpIndex];
+ clearEcho(current.note);noteOn(current.note,current.velocity);arpNote=current;
+ if(state.effects.direction==='updown'&&notes.length>1){if(arpIndex>=notes.length-1)arpDirectionStep=-1;else if(arpIndex<=0)arpDirectionStep=1;arpIndex+=arpDirectionStep}else arpIndex=(arpIndex+1)%notes.length;
+ arpTimer=setTimeout(arpTick,60000/state.effects.bpm/2);
+}
+function route(e){
+ if(!ready)return;const d=e.data,t=d[0]&240,n=d[1],v=d[2],key=(d[0]&15)+':'+n;
+ if(t===144&&v>0){
+  const previousCount=physical.size;clearEcho(n);physical.set(key,{note:n,velocity:v});
+  if(state.effects.arp){if(previousCount===1&&physical.size===2&&arpNote){const order=[...physical.values()].sort((a,b)=>a.note-b.note);if(state.effects.direction==='down')order.reverse();arpIndex=(order.findIndex(p=>p.note===arpNote.note)+1)%order.length}if(arpTimer===null)arpTick()}
+  else{(held.get(key)||[]).forEach(c=>send([128+c,n,0]));const cs=[];for(let c=0;c<4;c++)if(send([144+c,n,v]))cs.push(c);held.set(key,cs)}
+ }else if(t===128||t===144){
+  const played=physical.get(key);physical.delete(key);
+  if(state.effects.arp){if(!physical.size){if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(true);arpIndex=0}}
+  else{(held.get(key)||[]).forEach(c=>send([128+c,n,v||0]));held.delete(key);if(played)echoes(n,played.velocity)}
+ }else if((t===176&&[1,64,66,67].includes(n))||t===224||t===208){for(let c=0;c<4;c++)send(t===208?[t+c,n]:[t+c,n,v])}
+}
 function refresh(){if(!midi||paused)return;const oldIn=input,oldOut=output;for(const [id,ports] of [['inp',midi.inputs],['out',midi.outputs]]){const el=$(id),old=el.value,ps=[...ports.values()].filter(p=>p.state==='connected');el.replaceChildren(new Option('—', ''));ps.forEach(p=>el.add(new Option(p.name||p.id,p.id)));el.value=ps.some(p=>p.id===old)?old:(ps.find(p=>/casio|ct-s1/i.test(p.name||''))|| (ps.length===1?ps[0]:null))?.id||''}const ni=midi.inputs.get($('inp').value)||null,no=midi.outputs.get($('out').value)||null;if(ni!==oldIn||no!==oldOut){releasePorts();if(oldIn)oldIn.onmidimessage=null;input=ni;output=no;if(input)input.onmidimessage=route;ready=!!(input&&output);if(ready)apply()}else ready=!!(input&&output);status(ready?'MIDI conectado · '+(output.name||'Casio'):'Esperando entrada y salida MIDI…',ready)}
 async function connect(){if(busy)return;if(midi){refresh();return}if(!navigator.requestMIDIAccess){status('Web MIDI no disponible · usa Chrome y HTTPS',false);return}busy=true;try{midi=await navigator.requestMIDIAccess();midi.onstatechange=refresh;refresh()}catch(e){status('Esperando permiso MIDI · pulsa Conectar si es necesario',false)}finally{busy=false}}
 const clamp=x=>Math.max(0,Math.min(127,Math.round(x)));
@@ -175,6 +226,7 @@ function render(){
  $('patch').value=index;$('mode').value=state.mode;
  $('depth').value=state.depth;$('amount').textContent=state.depth+' %';
  $('speed').value=state.speed;$('speedVal').textContent=(state.speed/100).toFixed(2)+' ×';
+ renderEffects();
  $('freeze').textContent=state.frozen?'Reanudar':'Congelar';
  $('freeze').setAttribute('aria-pressed',String(state.frozen));
  shape();
@@ -182,12 +234,13 @@ function render(){
 function loadSound(s){
  state=structuredClone(s);index=s.index;
  state.layers ??= presets[index][1].map(p=>({volume:p[1],min:0,max:127,mute:false}));
+ state.effects ??= effectDefaults();
  $('saving').hidden=true;$('msg').textContent='';
  if(ready)apply();render();
 }
 function choose(n){
  const i=(n+presets.length)%presets.length;
- loadSound({index:i,mode:0,depth:68,speed:100,frozen:false,phase:[0,.27,.54,.79],tone:[0,0,0,0],ratio:[1,1,1,1],title:''});
+ loadSound({index:i,mode:0,depth:68,speed:100,frozen:false,phase:[0,.27,.54,.79],tone:[0,0,0,0],ratio:[1,1,1,1],title:'',effects:state?.effects?structuredClone(state.effects):effectDefaults()});
 }
 function vary(n){state.mode=(n+modes.length)%modes.length;render()}
 function mutate(){
@@ -201,6 +254,16 @@ presets.forEach(([name,,bank],i)=>{
  group.append(new Option(name,i));
 });
 modes.forEach(([name],i)=>$('mode').add(new Option(name,i)));
+function renderEffects(){
+ const f=state.effects;
+ for(const [id,on] of [['echoToggle',f.echo],['arpToggle',f.arp]]){$(id).textContent=on?'Desactivar':'Activar';$(id).setAttribute('aria-pressed',String(on))}
+ for(const [id,value,suffix] of [['echoDelay',f.delay,' ms'],['echoCount',f.repeats,''],['arpSpeed',f.bpm,' BPM']]){$(id).value=value;$(id+'Value').textContent=value+suffix}
+ $('arpDirection').value=f.direction;
+}
+$('echoToggle').onclick=()=>{state.effects.echo=!state.effects.echo;if(!state.effects.echo)for(const n of [...echoJobs.keys(),...echoActive])clearEcho(n);renderEffects()};
+$('arpToggle').onclick=()=>{silence();state.effects.arp=!state.effects.arp;renderEffects()};
+for(const [id,key] of [['echoDelay','delay'],['echoCount','repeats'],['arpSpeed','bpm']])$(id).oninput=()=>{state.effects[key]=+$(id).value;renderEffects()};
+$('arpDirection').onchange=()=>{state.effects.direction=$('arpDirection').value;arpIndex=0;arpDirectionStep=1};
 $('patch').onchange=()=>choose(+$('patch').value);
 $('mode').onchange=()=>vary(+$('mode').value);
 $('prev').onclick=()=>choose(index-1);$('next').onclick=()=>choose(index+1);
@@ -220,6 +283,7 @@ function valid(s){
  Number.isInteger(s.index)&&!!presets[s.index]&&Number.isInteger(s.mode)&&!!modes[s.mode]&&
  Number.isInteger(s.depth)&&s.depth>=0&&s.depth<=100&&Number.isInteger(s.speed)&&s.speed>=25&&s.speed<=300&&
  typeof s.frozen==='boolean'&&vec(s.phase,0,1)&&vec(s.tone,-16,16)&&vec(s.ratio,.6,1.56)&&
+ (s.effects===undefined||s.effects&&typeof s.effects.echo==='boolean'&&typeof s.effects.arp==='boolean'&&Number.isInteger(s.effects.delay)&&s.effects.delay>=150&&s.effects.delay<=1000&&Number.isInteger(s.effects.repeats)&&s.effects.repeats>=1&&s.effects.repeats<=4&&Number.isInteger(s.effects.bpm)&&s.effects.bpm>=60&&s.effects.bpm<=240&&['up','down','updown'].includes(s.effects.direction))&&
  (s.layers===undefined||Array.isArray(s.layers)&&s.layers.length===4&&s.layers.every(l=>l&&['volume','min','max'].every(k=>Number.isInteger(l[k])&&l[k]>=0&&l[k]<=127)&&l.min<=l.max&&typeof l.mute==='boolean'));
 }
 function list(){
