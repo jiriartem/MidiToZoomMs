@@ -57,7 +57,8 @@ dialog{color:inherit;width:min(600px,calc(100% - 24px));max-height:min(85dvh,760
 <button id="reconnect" type="button">Comprobar conexión MIDI</button><p id="midiActivity" role="status">Aún no se han recibido notas MIDI.</p>
 <p>Selecciona el CT-S1 en ambos puertos y mantén Local Control activado para escuchar el sonido elegido en el teclado. Evolve añade cuatro capas MIDI; todos los sonidos salen del Casio. Ajusta la mezcla con los volúmenes de las capas y el volumen general en el teclado. Usa una sola página MIDI a la vez.</p></div></dialog>
 <dialog id="sounds" aria-labelledby="soundsTitle"><div class="panel"><div class="dialog-head"><h2 id="soundsTitle">Sonidos</h2><button class="close" data-close aria-label="Cerrar sonidos">×</button></div>
-<p>Elige una mezcla y toca para escucharla.</p><nav><button id="prev" aria-label="Preset anterior">−</button><select id="patch" aria-label="Preset"></select><button id="next" aria-label="Preset siguiente">+</button></nav></div></dialog>
+<p>Elige una mezcla y toca para escucharla.</p><nav><button id="prev" aria-label="Preset anterior">−</button><select id="patch" aria-label="Preset"></select><button id="next" aria-label="Preset siguiente">+</button></nav>
+<div class="layer"><strong>Transposición de las capas</strong><p>Un semitono por pulsación. El sonido directo del Casio conserva su propia afinación.</p><div class="row"><button id="transposeDown" aria-label="Bajar un semitono">−</button><output id="transposeValue" aria-live="polite"></output><button id="transposeUp" aria-label="Subir un semitono">+</button><button id="transposeReset">Volver a cero</button></div></div></div></dialog>
 <dialog id="mixer" aria-labelledby="mixerTitle"><div class="panel"><div class="dialog-head"><h2 id="mixerTitle">Mezclador</h2><button class="close" data-close aria-label="Cerrar mezclador">×</button></div>
 <div class="native layer"><strong>🎹 Sonido del Casio</strong><p>Elige el sonido en el teclado y mantén Local Control activado. El volumen del Casio controla la salida general; ajusta las capas de abajo para mezclarlas con él.</p></div>
 <div id="layers" aria-label="Mezclador de capas"></div></div></dialog>
@@ -124,8 +125,8 @@ const held=new Map();
 function send(d){try{if(output&&output.state==='connected'){output.send(d);return true}}catch(e){status(e.message,false)}return false}
 function status(s,ok){$('status').textContent=s;$('status').dataset.ready=ok}
 // Each scheduled note has a matching note-off. Retriggering a pitch cancels its echoes.
-const effectDefaults=()=>({echo:false,delay:350,repeats:3,arp:false,bpm:120,direction:'up',voice:'layers'});
-const physical=new Map(),echoJobs=new Map(),echoActive=new Map();
+const effectDefaults=()=>({echo:false,delay:350,repeats:3,arp:false,bpm:120,direction:'up',voice:'layers',transpose:0});
+const physical=new Map(),echoJobs=new Map(),echoActive=new Map(),transposedKeys=new Map();
 let arpTimer=null,arpNote=null,arpIndex=0,arpDirectionStep=1;
 function noteOn(n,v){for(let c=0;c<4;c++)send([144+c,n,v])}
 function noteOff(n){for(let c=0;c<4;c++)send([128+c,n,0])}
@@ -142,7 +143,7 @@ function echoes(n,v){
 }
 function endArp(withEcho){if(!arpNote)return;const {note,velocity}=arpNote;arpNote=null;noteOff(note);if(withEcho)echoes(note,velocity)}
 function stopEffects(){stopScale();if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(false);for(const n of [...echoJobs.keys(),...echoActive.keys()])clearEcho(n);physical.clear();arpIndex=0;arpDirectionStep=1}
-function silence(){stopEffects();held.clear();if(output)for(let c=0;c<16;c++){send([176+c,64,0]);send([176+c,123,0]);send([176+c,120,0])}}
+function silence(){stopEffects();held.clear();transposedKeys.clear();if(output)for(let c=0;c<16;c++){send([176+c,64,0]);send([176+c,123,0]);send([176+c,120,0])}}
 function arpTick(){
  arpTimer=null;if(!ready||paused||!state.effects.arp||!physical.size){endArp(true);return}
  endArp(true);const notes=[...physical.values()].sort((a,b)=>a.note-b.note);
@@ -153,15 +154,18 @@ function arpTick(){
  arpTimer=setTimeout(arpTick,60000/state.effects.bpm/2);
 }
 function route(e){
- if(!ready)return;const d=e.data,t=d[0]&240,n=d[1],v=d[2],key=(d[0]&15)+':'+n;
+ if(!ready)return;const d=e.data,t=d[0]&240,raw=d[1],v=d[2],key=(d[0]&15)+':'+raw;let n=raw;
  if(t===144&&v>0){
-  receivedNotes++;$('midiActivity').textContent='Notas MIDI recibidas: '+receivedNotes+' · última nota: '+n;
+  n=raw+state.effects.transpose;
+  receivedNotes++;$('midiActivity').textContent='Notas MIDI recibidas: '+receivedNotes+' · entrada: '+raw+' · salida: '+(n>=0&&n<=127?n:'fuera de rango');
+  if(n<0||n>127)return;transposedKeys.set(key,n);
   if(captureNotes)recordNote(n);
   const previousCount=physical.size;clearEcho(n);physical.set(key,{note:n,velocity:v});
   if(scaleEnabled&&scaleTimer===null)scaleTick();
   if(state.effects.arp){if(previousCount===1&&physical.size===2&&arpNote){const order=[...physical.values()].sort((a,b)=>a.note-b.note);if(state.effects.direction==='down')order.reverse();arpIndex=(order.findIndex(p=>p.note===arpNote.note)+1)%order.length}if(arpTimer===null)arpTick()}
   else{(held.get(key)||[]).forEach(c=>send([128+c,n,0]));const cs=[];for(let c=0;c<4;c++)if(send([144+c,n,v]))cs.push(c);held.set(key,cs)}
  }else if(t===128||t===144){
+  if(!transposedKeys.has(key))return;n=transposedKeys.get(key);transposedKeys.delete(key);
   const played=physical.get(key);physical.delete(key);if(!physical.size)stopScale();
   if(state.effects.arp){if(!physical.size){if(arpTimer!==null)clearTimeout(arpTimer);arpTimer=null;endArp(true);arpIndex=0}}
   else{(held.get(key)||[]).forEach(c=>send([128+c,n,v||0]));held.delete(key);if(played)echoes(n,played.velocity)}
@@ -325,7 +329,11 @@ function renderEffects(){
  for(const [id,on] of [['echoToggle',f.echo],['arpToggle',f.arp]]){$(id).textContent=on?'Desactivar':'Activar';$(id).setAttribute('aria-pressed',String(on))}
  for(const [id,value,suffix] of [['echoDelay',f.delay,' ms'],['echoCount',f.repeats,''],['arpSpeed',f.bpm,' BPM']]){$(id).value=value;$(id+'Value').textContent=value+suffix}
  $('arpDirection').value=f.direction;$('echoVoice').value=f.voice;
+ $('transposeValue').textContent=(f.transpose>0?'+':'')+f.transpose+' semitonos';$('transposeDown').disabled=f.transpose<=-24;$('transposeUp').disabled=f.transpose>=24;
 }
+function transposeBy(amount){const next=Math.max(-24,Math.min(24,state.effects.transpose+amount));if(next!==state.effects.transpose){silence();state.effects.transpose=next;renderEffects()}}
+$('transposeDown').onclick=()=>transposeBy(-1);$('transposeUp').onclick=()=>transposeBy(1);
+$('transposeReset').onclick=()=>transposeBy(-state.effects.transpose);
 $('echoToggle').onclick=()=>{state.effects.echo=!state.effects.echo;if(!state.effects.echo)for(const n of [...echoJobs.keys(),...echoActive.keys()])clearEcho(n);renderEffects()};
 $('arpToggle').onclick=()=>{silence();state.effects.arp=!state.effects.arp;renderEffects()};
 for(const [id,key] of [['echoDelay','delay'],['echoCount','repeats'],['arpSpeed','bpm']])$(id).oninput=()=>{state.effects[key]=+$(id).value;renderEffects()};
@@ -351,7 +359,7 @@ function valid(s){
  Number.isInteger(s.index)&&!!presets[s.index]&&Number.isInteger(s.mode)&&!!modes[s.mode]&&
  Number.isInteger(s.depth)&&s.depth>=0&&s.depth<=100&&Number.isInteger(s.speed)&&s.speed>=25&&s.speed<=300&&
  typeof s.frozen==='boolean'&&vec(s.phase,0,1)&&vec(s.tone,-16,16)&&vec(s.ratio,.6,1.56)&&
- (s.effects===undefined||s.effects&&typeof s.effects.echo==='boolean'&&typeof s.effects.arp==='boolean'&&Number.isInteger(s.effects.delay)&&s.effects.delay>=150&&s.effects.delay<=1000&&Number.isInteger(s.effects.repeats)&&s.effects.repeats>=1&&s.effects.repeats<=4&&Number.isInteger(s.effects.bpm)&&s.effects.bpm>=60&&s.effects.bpm<=240&&['up','down','updown'].includes(s.effects.direction)&&(s.effects.voice===undefined||['layers','piano'].includes(s.effects.voice)))&&
+ (s.effects===undefined||s.effects&&typeof s.effects.echo==='boolean'&&typeof s.effects.arp==='boolean'&&Number.isInteger(s.effects.delay)&&s.effects.delay>=150&&s.effects.delay<=1000&&Number.isInteger(s.effects.repeats)&&s.effects.repeats>=1&&s.effects.repeats<=4&&Number.isInteger(s.effects.bpm)&&s.effects.bpm>=60&&s.effects.bpm<=240&&['up','down','updown'].includes(s.effects.direction)&&(s.effects.voice===undefined||['layers','piano'].includes(s.effects.voice))&&(s.effects.transpose===undefined||Number.isInteger(s.effects.transpose)&&s.effects.transpose>=-24&&s.effects.transpose<=24))&&
  (s.layers===undefined||Array.isArray(s.layers)&&s.layers.length===4&&s.layers.every(l=>l&&['volume','min','max'].every(k=>Number.isInteger(l[k])&&l[k]>=0&&l[k]<=127)&&l.min<=l.max&&typeof l.mute==='boolean'));
 }
 function list(){
