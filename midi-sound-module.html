@@ -103,39 +103,29 @@ else if(kind===224){const raw=(b<<7)|a;bend[ch]=(raw-8192)/8192;for(const voice 
 function fillInputs(){if(!midi)return;const old=$('input').value,ports=[...midi.inputs.values()].filter(p=>p.state==='connected');$('input').replaceChildren(new Option('Selecciona entrada MIDI',''));ports.forEach(p=>$('input').add(new Option(p.name||p.id,p.id)));$('input').value=ports.some(p=>p.id===old)?old:(ports.length===1?ports[0].id:'');selectInput()}
 function selectInput(){if(input)input.onmidimessage=null;input=midi?.inputs.get($('input').value)||null;if(input)input.onmidimessage=handle;status(input?'Entrada: '+(input.name||'MIDI')+' · audio listo':'Sonido activo · selecciona una entrada MIDI',!!input)}
 async function start(){
-  const midiAvailable=typeof navigator.requestMIDIAccess==='function';
-  // Request MIDI directly in the button gesture, before awaiting AudioContext.resume().
-  const midiRequest=midiAvailable&&!midi?navigator.requestMIDIAccess():Promise.resolve(midi);
-  const audioRequest=ensureAudio();
-  const [audioResult,midiResult]=await Promise.allSettled([audioRequest,midiRequest]);
-  // Keep MIDI ports visible even when audio initialization fails.
-  if(midiResult.status==='fulfilled'&&midiResult.value){
-    midi=midiResult.value;
-    midi.onstatechange=fillInputs;
+  try{
+    // Keep the historical order: resume audio first, then request MIDI access.
+    await ensureAudio();
+    setFx(scenes[current],false);
+    if(!navigator.requestMIDIAccess){
+      status('Audio activo · Web MIDI no disponible en este navegador',false);
+      $('message').textContent='Prueba en Chrome para Android desde la página HTTPS de MidiWebLab.';
+      return;
+    }
+    if(!midi){
+      midi=await navigator.requestMIDIAccess();
+      midi.onstatechange=fillInputs;
+    }
     fillInputs();
-  }
-  if(audioResult.status==='rejected'){
-    const message=audioResult.reason?.message||'No se pudo iniciar Web Audio.';
-    status(input?'MIDI conectado · '+(input.name||'entrada lista')+' · audio no disponible':message,!!input);
-    $('message').textContent='MIDI '+(input?'está disponible':'se ha solicitado')+'. Error de audio: '+message;
-    return;
-  }
-  setFx(scenes[current],false);
-  if(!midiAvailable){
-    status('Audio activo · Web MIDI no disponible en este navegador',false);
-    $('message').textContent='Prueba en Chrome para Android desde la página HTTPS de MidiWebLab.';
-    return;
-  }
-  if(midiResult.status==='rejected'){
-    const error=midiResult.reason, detail=error?.message||'Error MIDI sin detalle';
+    if(input)status('Conectado: '+(input.name||'MIDI')+' · sonido activo',true);
+  }catch(error){
+    const detail=error?.message||'Error sin detalle';
     const platformError=error?.name==='InvalidStateError'&&/platform dependent initialization failed/i.test(detail);
-    status(platformError?'Audio activo · MIDI no disponible en este dispositivo':'Audio activo · no se pudo abrir MIDI',false);
+    status(platformError?'MIDI: error de inicialización de plataforma':'No se pudo conectar MIDI',false);
     $('message').textContent=platformError
-      ? 'El navegador informa “Platform dependent initialization failed”: ha fallado su backend MIDI del sistema. Prueba la página Casio Live con el mismo cable; si allí aparece el mismo error, desconecta y vuelve a conectar el OTG, prueba un hub OTG con alimentación y vuelve a permitir MIDI para este sitio.'
+      ? 'El navegador informa “Platform dependent initialization failed”. Se ha restaurado el orden de conexión de la versión anterior; si persiste, Casio Live permite comprobar si el fallo viene del backend MIDI del dispositivo.'
       : 'Error MIDI ('+(error?.name||'desconocido')+'): '+detail+' Comprueba el permiso MIDI del sitio y vuelve a conectar el OTG.';
-    return;
   }
-  if(input)status('Conectado: '+(input.name||'MIDI')+' · sonido activo',true);
 }
 $('start').onclick=start;$('input').onchange=selectInput;$('panic').onclick=()=>allOff();
 $('master').oninput=()=>{const v=Number($('master').value);$('masterOut').value=v+' %';if(master)master.gain.setTargetAtTime(v/100,ctx.currentTime,.03)};
