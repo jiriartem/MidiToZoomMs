@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1021">
+<meta name="description" content="Módulo de sonido MIDI para tocar un teclado controlador desde el navegador móvil.">
+<title>MidiWebLab · Módulo de sonido</title>
+<style>
+:root{color-scheme:dark;--bg:#090e1e;--panel:#121b30;--edge:#304362;--ink:#f3f5ff;--muted:#a9b5ce;--cyan:#83eadb;--pink:#ef83c8}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 18% 0%,#1d3768 0,transparent 42%),radial-gradient(ellipse at 90% 30%,#59234d44,transparent 36%),var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{width:min(820px,calc(100% - 24px));margin:18px auto 42px}header,.row,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(30px,7vw,52px);line-height:1.04;letter-spacing:-.04em;margin:8px 0}h2{font-size:19px;margin:0 0 12px}p{margin:8px 0;color:var(--muted)}small,.hint{color:var(--muted);font-size:13px}
+.panel{padding:16px;margin:12px 0;border:1px solid var(--edge);border-radius:20px;background:#111a2bea;box-shadow:0 16px 40px #0003}
+.status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--edge);padding:8px 12px;border-radius:999px;color:var(--muted);font-size:13px}.status[data-ok=true]{color:var(--cyan);border-color:#3d8179}
+button,select,input{font:inherit;color:var(--ink);background:#1b2942;border:1px solid #405578;border-radius:12px;min-height:44px;padding:9px 12px;max-width:100%}button{cursor:pointer;font-weight:650}button:hover,button:focus-visible,select:focus-visible,input:focus-visible{border-color:var(--cyan);outline:2px solid #83eadb44}.primary{color:#082229;background:var(--cyan);border-color:var(--cyan)}.danger{border-color:#8f4669;color:#ffc0da}
+label{display:grid;gap:5px;color:var(--muted);font-size:13px;min-width:0}.wide{flex:1;min-width:min(100%,240px)}input[type=range]{width:100%;height:28px;padding:0;accent-color:var(--cyan);min-height:28px}
+.actions{margin-top:12px}.actions button{flex:1;min-width:160px}.sound-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.sound{min-height:76px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:8px}.sound[aria-pressed=true]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan);color:var(--cyan)}.sound span{display:block;color:var(--muted);font-size:12px;font-weight:400}.meter{height:8px;background:#09101e;border-radius:99px;overflow:hidden;margin-top:12px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--pink));transition:width .08s}
+a{color:var(--cyan)}details{border-top:1px solid var(--edge);padding-top:12px}summary{cursor:pointer;color:var(--cyan);font-weight:650}.note{border-left:3px solid var(--pink);padding:10px 12px;background:#29182b;border-radius:0 12px 12px 0;color:#e5c4db}.foot{margin-top:18px;font-size:12px}
+@media(max-width:600px){main{width:calc(100% - 16px);margin-top:10px}.panel{padding:13px}.sound-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.sound-grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header><div><small>MIDIWEBLAB · INSTRUMENTO WEB AUDIO</small><h1>Módulo de sonido móvil</h1><p>Toca con un controlador MIDI y escucha el audio en este móvil.</p></div><span class="status" id="status" role="status" aria-live="polite" data-ok="false">Activa el sonido para empezar</span></header>
+<section class="panel"><h2>Arranque</h2><label class="wide">Entrada MIDI<select id="input"><option value="">Conecta MIDI para buscar teclados</option></select></label>
+<div class="actions"><button id="start" class="primary">Activar sonido y conectar MIDI</button><button id="panic" class="danger">Silenciar notas</button></div>
+<div class="meter" aria-hidden="true"><i id="meter"></i></div>
+<p class="hint">En Android suele hacer falta adaptador USB OTG y cable USB de datos. Web MIDI requiere un navegador compatible y permiso de acceso. El audio suena por el móvil o por los auriculares conectados a él.</p></section>
+<section class="panel"><h2>Timbre</h2><div class="sound-grid" id="sounds"></div><p class="hint" id="patchInfo" aria-live="polite"></p>
+<label>Volumen general <input id="master" type="range" min="0" max="100" value="72"><output id="masterOut">72 %</output></label>
+<label>Transposición <select id="transpose"><option value="-24">−2 octavas</option><option value="-12">−1 octava</option><option value="0" selected>Sin transposición</option><option value="12">+1 octava</option><option value="24">+2 octavas</option></select></label>
+<label><span><input id="programChange" type="checkbox"> Cambiar timbre con Program Change MIDI</span></label>
+<p class="hint">Los cambios de programa se interpretan mediante una selección pequeña de familias integradas; no es una colección General MIDI completa.</p></section>
+<section class="panel"><h2>Preset de esta página</h2><div class="actions"><button id="save">Guardar preset</button><button id="load">Cargar preset</button><button id="reset">Restablecer</button></div><p id="message" class="hint" aria-live="polite">Los presets se guardan en este navegador.</p></section>
+<section class="panel"><details><summary>Sobre los NKI y Kontakt</summary><p>Los archivos NKI son instrumentos de Kontakt. Esta página no abre NKI ni usa Kontakt: genera timbres con Web Audio. Para usar un instrumento sampleado habría que preparar un formato compatible con un sampler web y disponer de sus muestras con permiso de uso.</p></details></section>
+<p class="foot">MidiWebLab · El timbre se genera en el navegador; no se envía audio por MIDI. Pulsa primero «Activar sonido y conectar MIDI» para que el navegador permita iniciar el audio.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const presets=[
+ {id:'bright',name:'Piano brillante',desc:'Ataque rápido y cola corta',wave:'triangle',parts:[[1,.72,'triangle'],[2.01,.2,'sine'],[3.93,.075,'sine']],attack:.008,decay:.35,sustain:.34,release:.42,cutoff:5200},
+ {id:'ep',name:'Piano eléctrico',desc:'Timbre suave con campanilla',wave:'sine',parts:[[1,.8,'sine'],[2,.18,'triangle']],fm:{ratio:2.7,index:1.35},attack:.012,decay:.62,sustain:.3,release:.65,cutoff:4100},
+ {id:'organ',name:'Órgano',desc:'Armónicos estables y sostenidos',wave:'sine',parts:[[1,.65,'sine'],[2,.3,'sine'],[3,.16,'sine'],[4,.08,'sine']],attack:.012,decay:.04,sustain:.9,release:.1,cutoff:6500},
+ {id:'strings',name:'Cuerdas',desc:'Entrada lenta y cuerpo ancho',wave:'sawtooth',parts:[[1,.36,'sawtooth'],[1.004,.26,'sawtooth'],[2,.1,'triangle']],attack:.28,decay:.5,sustain:.62,release:.48,cutoff:3600},
+ {id:'bass',name:'Bajo redondo',desc:'Grave limpio y definido',wave:'triangle',parts:[[1,.78,'triangle'],[2,.16,'sine']],attack:.018,decay:.22,sustain:.48,release:.16,cutoff:1800},
+ {id:'bell',name:'Campanilla',desc:'Brillo corto con caída larga',wave:'sine',parts:[[1,.65,'sine'],[2.72,.23,'sine'],[4.13,.09,'sine']],fm:{ratio:3.1,index:2.1},attack:.003,decay:1.2,sustain:.08,release:.8,cutoff:7600}
+];
+const patchByProgram=[
+ {lo:0,hi:7,id:'bright'},{lo:8,hi:15,id:'ep'},{lo:16,hi:23,id:'organ'},
+ {lo:32,hi:39,id:'bass'},{lo:40,hi:47,id:'strings'},{lo:88,hi:95,id:'bell'}
+];
+let midi=null,input=null,ctx=null,master=null,current='bright',transpose=0,voices=new Map(),sustain=Array(16).fill(false),pending=Array.from({length:16},()=>new Set()),channelVol=Array(16).fill(1),bend=Array(16).fill(0),lastLevel=0;
+const channelPatch=Array(16).fill('bright');
+function patch(id){return presets.find(p=>p.id===id)||presets[0]}
+function status(text,ok=false){$('status').textContent=text;$('status').dataset.ok=String(ok)}
+function drawPatches(){const root=$('sounds');root.replaceChildren();presets.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='sound';b.setAttribute('aria-pressed',String(current===p.id));b.innerHTML='<strong>'+p.name+'<span>'+p.desc+'</span></strong><span>♪</span>';b.onclick=()=>choosePatch(p.id);root.append(b)});$('patchInfo').textContent='Timbre actual: '+patch(current).name+' · síntesis local Web Audio'}
+function choosePatch(id){current=id;channelPatch.fill(id);drawPatches();$('message').textContent='Timbre seleccionado. Se aplica a las siguientes notas.'}
+function ensureAudio(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio no está disponible en este navegador.');ctx=new AC();master=ctx.createGain();master.gain.value=Number($('master').value)/100;master.connect(ctx.destination)}if(ctx.state!=='running')return ctx.resume();return Promise.resolve()}
+function freq(n,b=0){return 440*Math.pow(2,(n-69+transpose+b)/12)}
+function voiceKey(ch,n){return ch+':'+n}
+function addVoice(ch,n,v){if(!ctx||ctx.state!=='running')return;const key=voiceKey(ch,n);if(voices.has(key))endVoice(key,.015);const p=patch(channelPatch[ch]),t=ctx.currentTime,amp=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=p.cutoff;filter.Q.value=.7;filter.connect(amp);amp.connect(master);
+const velocity=Math.max(.02,v/127)*channelVol[ch],peak=Math.min(.72,velocity*.68),sustainLevel=Math.max(.0005,peak*p.sustain);
+amp.gain.setValueAtTime(.0001,t);amp.gain.linearRampToValueAtTime(peak,t+p.attack);amp.gain.setTargetAtTime(sustainLevel,t+p.attack,Math.max(.02,p.decay/4));
+const nodes=[],base=freq(n,bend[ch]*2);
+for(const [ratio,level,wave] of p.parts){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=wave||p.wave;osc.frequency.value=base*ratio;gain.gain.value=level;osc.connect(gain);gain.connect(filter);osc.start(t);nodes.push(osc)}
+if(p.fm){const carrier=ctx.createOscillator(),mod=ctx.createOscillator(),modGain=ctx.createGain();carrier.type='sine';mod.type='sine';carrier.frequency.value=base;mod.frequency.value=base*p.fm.ratio;modGain.gain.value=base*p.fm.index;mod.connect(modGain);modGain.connect(carrier.frequency);carrier.connect(filter);carrier.start(t);mod.start(t);nodes.push(carrier,mod)}
+voices.set(key,{ch,n,nodes,amp,filter,release:p.release,stopping:false});lastLevel=Math.min(100,Math.max(lastLevel,Math.round(v/127*100)));$('meter').style.width=lastLevel+'%';setTimeout(()=>{lastLevel=Math.max(0,lastLevel-5);$('meter').style.width=lastLevel+'%'},140)
+}
+function endVoice(key,release=null){const voice=voices.get(key);if(!voice||voice.stopping)return;voice.stopping=true;const t=ctx.currentTime,r=release===null?voice.release:release;voice.amp.gain.cancelScheduledValues(t);voice.amp.gain.setValueAtTime(Math.max(.0001,voice.amp.gain.value),t);voice.amp.gain.exponentialRampToValueAtTime(.0001,t+Math.max(.015,r));voice.nodes.forEach(o=>{try{o.stop(t+Math.max(.02,r)+.03)}catch{}});setTimeout(()=>voices.delete(key),(Math.max(.02,r)+.08)*1000)}
+function noteOff(ch,n){const key=voiceKey(ch,n);if(sustain[ch]){pending[ch].add(key);return}endVoice(key)}
+function releasePending(ch){for(const key of pending[ch])endVoice(key);pending[ch].clear()}
+function allOff(ch=null){if(ch===null){for(let i=0;i<16;i++){sustain[i]=false;pending[i].clear()}}else{sustain[ch]=false;pending[ch].clear()}for(const [k,v] of voices)if(ch===null||v.ch===ch)endVoice(k,.025)}
+function handle(e){const d=e.data;if(!d?.length)return;const kind=d[0]&240,ch=d[0]&15,a=d[1]||0,b=d[2]||0;
+if(kind===144){if(b>0)addVoice(ch,a,b);else noteOff(ch,a)}
+else if(kind===128)noteOff(ch,a);
+else if(kind===176){if(a===64){const on=b>=64;if(sustain[ch]&&!on)releasePending(ch);sustain[ch]=on}
+else if(a===7||a===11)channelVol[ch]=(channelVol[ch]*.55)+(b/127*.45);
+else if(a===120||a===123)allOff(ch)}
+else if(kind===192&&$('programChange').checked){const match=patchByProgram.find(x=>a>=x.lo&&a<=x.hi);if(match){channelPatch[ch]=match.id;$('patchInfo').textContent='Canal '+(ch+1)+' · Program Change '+(a+1)+' → '+patch(match.id).name}}
+else if(kind===224){const raw=(b<<7)|a;bend[ch]=(raw-8192)/8192;const ratio=Math.pow(2,(bend[ch]*2)/12);for(const v of voices.values())if(v.ch===ch&&!v.stopping)v.nodes.forEach((o,i)=>{const part=patch(channelPatch[ch]).parts[i];if(part)o.frequency.setTargetAtTime(freq(v.n)*part[0]*ratio,ctx.currentTime,.012);else o.frequency.setTargetAtTime(freq(v.n)*ratio,ctx.currentTime,.012)})}}
+function fillInputs(){if(!midi)return;const old=$('input').value,ports=[...midi.inputs.values()].filter(p=>p.state==='connected');$('input').replaceChildren(new Option('Selecciona entrada MIDI',''));ports.forEach(p=>$('input').add(new Option(p.name||p.id,p.id)));$('input').value=ports.some(p=>p.id===old)?old:(ports.length===1?ports[0].id:'');selectInput()}
+function selectInput(){if(input)input.onmidimessage=null;input=midi?.inputs.get($('input').value)||null;if(input)input.onmidimessage=handle;status(input?'Entrada: '+(input.name||'MIDI')+' · audio listo':'Sonido activo · selecciona una entrada MIDI',!!input)}
+async function start(){try{await ensureAudio();if(!navigator.requestMIDIAccess){status('Audio activo · Web MIDI no disponible en este navegador');return}if(!midi){midi=await navigator.requestMIDIAccess();midi.onstatechange=fillInputs}fillInputs();if(input)status('Conectado: '+(input.name||'MIDI')+' · sonido activo',true)}catch(e){status(e.message);$('message').textContent='No se pudo iniciar: '+e.message}}
+$('start').onclick=start;$('input').onchange=selectInput;$('panic').onclick=()=>allOff();
+$('master').oninput=()=>{const v=Number($('master').value);$('masterOut').value=v+' %';if(master)master.gain.setTargetAtTime(v/100,ctx.currentTime,.03)};
+$('transpose').onchange=()=>{transpose=Number($('transpose').value)||0};
+$('programChange').onchange=()=>{$('message').textContent=$('programChange').checked?'Se reconocerán algunos cambios de programa MIDI.':'Los cambios de programa MIDI se ignorarán.'};
+function save(){const data={current,master:$('master').value,transpose:$('transpose').value,programChange:$('programChange').checked};localStorage.setItem('midiweblab-sound-module',JSON.stringify(data));$('message').textContent='Preset guardado en este navegador.'}
+function load(){try{const data=JSON.parse(localStorage.getItem('midiweblab-sound-module'));if(!data)throw Error('Todavía no hay preset guardado.');current=patch(data.current).id;$('master').value=data.master;$('masterOut').value=data.master+' %';$('transpose').value=data.transpose;transpose=Number(data.transpose)||0;$('programChange').checked=!!data.programChange;channelPatch.fill(current);if(master)master.gain.setTargetAtTime(Number(data.master)/100,ctx.currentTime,.03);drawPatches();$('message').textContent='Preset cargado.'}catch(e){$('message').textContent=e.message}}
+$('save').onclick=save;$('load').onclick=load;$('reset').onclick=()=>{current='bright';transpose=0;$('transpose').value='0';$('master').value='72';$('masterOut').value='72 %';$('programChange').checked=false;channelPatch.fill(current);if(master)master.gain.setTargetAtTime(.72,ctx.currentTime,.03);drawPatches();$('message').textContent='Controles restablecidos.'};
+window.addEventListener('pagehide',()=>allOff());drawPatches();
+</script></body></html>
