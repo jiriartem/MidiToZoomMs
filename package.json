@@ -2,7 +2,7 @@
   "name": "zoom-ms-utility",
   "version": "1.0.2",
   "description": "Zoom MS-50G/MS-60B/MS-70CDR multi stomp patch editor.",
-  "main": "index.html",
+  "main": "zoom.html",
   "window": {
     "width": 1200,
     "height": 640,
