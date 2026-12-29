@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1021">
+<meta name="description" content="Mixer MIDI móvil para Casio CTK-671: canales, programas, volumen, panorámica y envíos de efectos.">
+<title>CTK-671 · MidiLab</title>
+<style>
+:root{color-scheme:dark;--bg:#090e1e;--panel:#121b30;--edge:#304362;--ink:#f3f5ff;--muted:#a9b5ce;--cyan:#83eadb;--pink:#ef83c8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1d3768 0,transparent 42%),radial-gradient(ellipse at 90% 30%,#59234d44,transparent 36%),var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;min-height:100dvh}
+main{width:min(980px,calc(100% - 24px));margin:18px auto 42px}header,.row,.toolbar,.strip-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(30px,7vw,54px);line-height:1.04;letter-spacing:-.04em;margin:8px 0}h2{font-size:19px;margin:0 0 12px}p{margin:8px 0;color:var(--muted)}small,.hint{color:var(--muted);font-size:13px}
+.panel{padding:16px;margin:12px 0;border:1px solid var(--edge);border-radius:20px;background:#111a2bea;box-shadow:0 16px 40px #0003}
+.status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--edge);padding:8px 12px;border-radius:999px;color:var(--muted);font-size:13px}.status[data-ok=true]{color:var(--cyan);border-color:#3d8179}
+button,select,input{font:inherit;color:var(--ink);background:#1b2942;border:1px solid #405578;border-radius:12px;min-height:44px;padding:9px 12px;max-width:100%}button{cursor:pointer;font-weight:650}button:hover,button:focus-visible,select:focus-visible,input:focus-visible{border-color:var(--cyan);outline:2px solid #83eadb44}.primary{color:#082229;background:var(--cyan);border-color:var(--cyan)}.danger{border-color:#8f4669;color:#ffc0da}
+label{display:grid;gap:5px;color:var(--muted);font-size:13px;min-width:0}input[type=range]{width:100%;height:28px;padding:0;accent-color:var(--cyan);min-height:28px}input[type=number]{width:94px}.select-wide{min-width:min(100%,240px);flex:1}
+.toolbar{margin-top:12px}.toolbar button{flex:1}
+.mixer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.strip{padding:12px;border:1px solid var(--edge);background:#0d1629;border-radius:16px;min-width:0}.strip-head{justify-content:space-between;margin-bottom:12px}.ch{font-weight:750;color:var(--cyan)}.strip label{margin:10px 0 0}.strip output{color:var(--ink);font-variant-numeric:tabular-nums} .strip button{width:100%;margin-top:10px}.field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+a{color:var(--cyan)}details{border-top:1px solid var(--edge);padding-top:12px}summary{cursor:pointer;color:var(--cyan);font-weight:650}.note{border-left:3px solid var(--pink);padding:10px 12px;background:#29182b;border-radius:0 12px 12px 0;color:#e5c4db}.foot{margin-top:18px;font-size:12px}
+@media(max-width:700px){.mixer{grid-template-columns:repeat(2,minmax(0,1fr))}.field-grid{grid-template-columns:1fr 1fr}main{width:calc(100% - 16px);margin-top:10px}.panel{padding:13px}.toolbar button{min-width:130px}}
+@media(max-width:360px){.mixer{grid-template-columns:1fr}.field-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><div><small>MIDILAB · MEZCLADOR WEB MIDI</small><h1>Casio CTK-671</h1><p>Un mixer en el móvil para los 16 canales del teclado.</p></div><span class="status" id="status" role="status" aria-live="polite" data-ok="false">MIDI sin conectar</span></header>
+<section class="panel" aria-labelledby="conn-title"><h2 id="conn-title">Conexión</h2><div class="row">
+<label class="select-wide">Salida al CTK-671<select id="out"><option value="">Conecta MIDI para buscar dispositivos</option></select></label>
+<label class="select-wide">Entrada desde el CTK-671 (opcional)<select id="inp"><option value="">Sin entrada</option></select></label>
+</div><div class="toolbar"><button class="primary" id="connect">Conectar MIDI</button><button id="test">Probar nota</button><button class="danger" id="panic">Silenciar todos</button></div>
+<p class="hint">En el móvil suele hacer falta un adaptador USB OTG y un cable USB de datos. Web MIDI requiere un navegador compatible y permiso explícito.</p>
+</section>
+<section class="panel" aria-labelledby="tone-title"><h2 id="tone-title">Sonido y control rápido</h2>
+<div class="field-grid">
+<label>Canal de destino<select id="target"></select></label>
+<label>Programa MIDI (1–128)<input id="program" type="number" min="1" max="128" value="1" inputmode="numeric"></label>
+<label>Banco MSB<input id="bankMsb" type="number" min="0" max="127" value="0" inputmode="numeric"></label>
+<label>Banco LSB<input id="bankLsb" type="number" min="0" max="127" value="0" inputmode="numeric"></label>
+<label>Volumen · CC 7<input id="quickVol" type="range" min="0" max="127" value="100"><output id="quickVolOut">100</output></label>
+<label>Panorámica · CC 10<input id="quickPan" type="range" min="0" max="127" value="64"><output id="quickPanOut">64</output></label>
+<label>Reverb send · CC 91<input id="quickRev" type="range" min="0" max="127" value="40"><output id="quickRevOut">40</output></label>
+<label>Chorus send · CC 93<input id="quickCho" type="range" min="0" max="127" value="0"><output id="quickChoOut">0</output></label>
+</div><div class="toolbar"><button class="primary" id="applyProgram">Enviar programa</button><button id="applyQuick">Enviar controles</button></div>
+<p class="hint">El número de programa se muestra como 1–128; MIDI transmite 0–127. El resultado depende del banco y del mapa de tonos seleccionado en el CTK.</p></section>
+<section class="panel" aria-labelledby="mixer-title"><h2 id="mixer-title">Mixer de 16 canales</h2><p class="hint">Los faders y envíos se aplican al canal correspondiente. «Silenciar» manda All Sound Off; vuelve a enviar volumen para recuperar el canal.</p><div class="mixer" id="mixer"></div></section>
+<section class="panel"><h2>Controles de síntesis MIDI</h2><div class="field-grid">
+<label>Ataque · CC 73<input data-cc="73" type="range" min="0" max="127" value="64"><output>64</output></label>
+<label>Brillo · CC 74<input data-cc="74" type="range" min="0" max="127" value="64"><output>64</output></label>
+<label>Vibrato · CC 76<input data-cc="76" type="range" min="0" max="127" value="0"><output>0</output></label>
+<label>Profundidad vibrato · CC 77<input data-cc="77" type="range" min="0" max="127" value="0"><output>0</output></label>
+<label>Retardo vibrato · CC 78<input data-cc="78" type="range" min="0" max="127" value="0"><output>0</output></label>
+</div><p class="hint">Envío al canal elegido arriba. Cada sonido puede responder de forma distinta a estos mensajes.</p></section>
+<section class="panel"><details><summary>Entrada y reenvío de notas</summary><p>Elige la entrada MIDI del teclado para enviar sus notas a la salida. Si reenvías las teclas al mismo CTK, desactiva Local Control para evitar notas duplicadas. No conectes el reenvío formando un bucle.</p><label><span><input id="thru" type="checkbox"> Reenviar notas y controles de entrada a la salida</span></label></details></section>
+<section class="panel"><div class="row"><button id="save">Guardar preset en este navegador</button><button id="load">Cargar preset</button><button id="reset">Restablecer mixer</button></div><p class="hint" id="message" aria-live="polite">Los presets se guardan en este navegador; no se escriben en la memoria del teclado.</p></section>
+<p class="foot">MidiLab · Control MIDI para Casio CTK-671. La página envía mensajes MIDI estándar; los parámetros SysEx específicos del CTK-671 quedan fuera de esta primera versión para evitar escribir configuraciones no verificadas en la memoria del instrumento.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);let midi=null,output=null,input=null;
+const clamp=n=>Math.max(0,Math.min(127,Number(n)||0));
+function setStatus(text,ok=false){$('status').textContent=text;$('status').dataset.ok=String(ok)}
+function send(bytes){try{if(output&&output.state==='connected'){output.send(bytes);return true}}catch(e){setStatus('Error MIDI: '+e.message)}return false}
+function cc(ch,num,val){return send([0xB0+(ch-1),num,clamp(val)])}
+function program(ch){const msb=clamp($('bankMsb').value),lsb=clamp($('bankLsb').value),p=Math.max(0,Math.min(127,(Number($('program').value)||1)-1));send([0xB0+ch-1,0,msb]);send([0xB0+ch-1,32,lsb]);send([0xC0+ch-1,p])}
+function fillPorts(){if(!midi)return;const oldO=$('out').value,oldI=$('inp').value;const outs=[...midi.outputs.values()].filter(p=>p.state==='connected'),ins=[...midi.inputs.values()].filter(p=>p.state==='connected');
+$('out').replaceChildren(new Option('Selecciona salida',''));outs.forEach(p=>$('out').add(new Option(p.name||p.id,p.id)));$('out').value=outs.some(p=>p.id===oldO)?oldO:(outs.find(p=>/ctk.?671|casio/i.test(p.name||''))|| (outs.length===1?outs[0]:null))?.id||'';
+$('inp').replaceChildren(new Option('Sin entrada',''));ins.forEach(p=>$('inp').add(new Option(p.name||p.id,p.id)));$('inp').value=ins.some(p=>p.id===oldI)?oldI:'';
+selectPorts()
+}
+function selectPorts(){const old=output;output=midi?.outputs.get($('out').value)||null;const next=midi?.inputs.get($('inp').value)||null;if(input&&input!==next)input.onmidimessage=null;input=next;if(input)input.onmidimessage=e=>{if($('thru').checked&&output)send([...e.data])};if(old!==output)setStatus(output?'Salida: '+(output.name||'MIDI'):'Selecciona una salida MIDI',!!output)}
+async function connect(){if(!navigator.requestMIDIAccess){setStatus('Web MIDI no disponible en este navegador');return}try{midi=await navigator.requestMIDIAccess();midi.onstatechange=fillPorts;fillPorts();if(!output)setStatus('MIDI disponible · selecciona una salida',false)}catch(e){setStatus('No se pudo abrir MIDI: '+e.message)}}
+$('connect').onclick=connect;$('out').onchange=selectPorts;$('inp').onchange=selectPorts;
+$('target').replaceChildren(...Array.from({length:16},(_,i)=>new Option('Canal '+(i+1),String(i+1))));
+const stripState=Array.from({length:16},()=>({vol:100,pan:64,rev:40,cho:0}));
+function makeMixer(){const root=$('mixer');root.replaceChildren();stripState.forEach((s,i)=>{const ch=i+1,el=document.createElement('article');el.className='strip';el.innerHTML='<div class="strip-head"><span class="ch">CANAL '+String(ch).padStart(2,'0')+'</span><button type="button" aria-label="Silenciar canal '+ch+'">Silenciar</button></div>'+[['Volumen',7,'vol'],['Pan',10,'pan'],['Reverb',91,'rev'],['Chorus',93,'cho']].map(([label,ccid,key])=>'<label>'+label+' · CC '+ccid+'<input type="range" min="0" max="127" value="'+s[key]+'" data-key="'+key+'" data-cc="'+ccid+'"><output>'+s[key]+'</output></label>').join('');el.querySelectorAll('input').forEach(sl=>sl.oninput=()=>{const v=clamp(sl.value);s[sl.dataset.key]=v;sl.nextElementSibling.value=String(v);cc(ch,Number(sl.dataset.cc),v)});el.querySelector('button').onclick=()=>cc(ch,120,0);root.append(el)})}
+makeMixer();
+for(const id of ['quickVol','quickPan','quickRev','quickCho'])$(id).oninput=()=>$(id+'Out').value=$(id).value;
+$('applyProgram').onclick=()=>{const ch=Number($('target').value);program(ch);$('message').textContent='Programa enviado al canal '+ch+'.'};
+$('applyQuick').onclick=()=>{const ch=Number($('target').value);[[7,'quickVol'],[10,'quickPan'],[91,'quickRev'],[93,'quickCho']].forEach(([n,id])=>cc(ch,n,$(id).value));$('message').textContent='Controles enviados al canal '+ch+'.'};
+document.querySelectorAll('[data-cc]').forEach(el=>el.oninput=()=>{el.nextElementSibling.value=el.value;cc(Number($('target').value),Number(el.dataset.cc),el.value)});
+$('test').onclick=()=>{const ch=Number($('target').value)-1,n=60;send([0x90+ch,n,88]);setTimeout(()=>send([0x80+ch,n,0]),500)};
+$('panic').onclick=()=>{for(let ch=1;ch<=16;ch++){cc(ch,120,0);cc(ch,123,0)}$('message').textContent='Silencio enviado a los 16 canales.'};
+$('save').onclick=()=>{const state={program:$('program').value,bankMsb:$('bankMsb').value,bankLsb:$('bankLsb').value,target:$('target').value,stripState,quick:['quickVol','quickPan','quickRev','quickCho'].map(id=>$(id).value),synth:[...document.querySelectorAll('[data-cc]')].map(el=>el.value)};localStorage.setItem('midilab-ctk671-preset',JSON.stringify(state));$('message').textContent='Preset guardado en este navegador.'};
+$('load').onclick=()=>{try{const s=JSON.parse(localStorage.getItem('midilab-ctk671-preset'));if(!s)throw Error('Todavía no hay preset guardado.');$('program').value=s.program;$('bankMsb').value=s.bankMsb;$('bankLsb').value=s.bankLsb;$('target').value=s.target;s.stripState.forEach((v,i)=>Object.assign(stripState[i],v));makeMixer();['quickVol','quickPan','quickRev','quickCho'].forEach((id,i)=>{$(id).value=s.quick[i];$(id+'Out').value=s.quick[i]});document.querySelectorAll('[data-cc]').forEach((el,i)=>{el.value=s.synth[i];el.nextElementSibling.value=s.synth[i]});$('message').textContent='Preset cargado. Pulsa «Enviar» para aplicarlo al teclado.'}catch(e){$('message').textContent=e.message}};
+$('reset').onclick=()=>{stripState.forEach(s=>Object.assign(s,{vol:100,pan:64,rev:40,cho:0}));makeMixer();$('message').textContent='Valores visuales restablecidos; pulsa o mueve los controles para enviarlos.'};
+</script></body></html>
