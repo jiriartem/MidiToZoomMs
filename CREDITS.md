@@ -21,7 +21,7 @@ La atribución del editor original no implica que MidiWebLab sea autor del códi
 | [WebAudio-Controls](https://github.com/g200kg/webaudio-controls) | Controles de audio incluidos en `js/webaudio-controls.js` | El encabezado del archivo atribuye el trabajo base a Eiji Kitamura, Ryoya Kawai y Keisuke Ai, y la integración y mejoras a g200kg. Indica Apache License 2.0. |
 | [JSZip](https://github.com/Stuk/jszip) 3.1.3 | Lectura y escritura de bancos ZIP en `js/jszip.min.js` | El encabezado incluido atribuye copyright a Stuart Knightley y declara doble licencia MIT o GPLv3. También identifica a pako como componente MIT incluido. |
 | [p5.js](https://p5js.org/) 1.4.0 | Dependencia cargada por `zoom.html` desde cdnjs | La licencia del proyecto p5.js es LGPL-2.1. |
-| [WebMidi.js](https://github.com/djipco/webmidi) 3.0.21 | Acceso MIDI del editor Zoom; se carga desde jsDelivr | Biblioteca externa; consultar el repositorio enlazado para sus términos vigentes. |
+| [WebMidi.js](https://github.com/djipco/webmidi) 3.0.21 | Acceso MIDI del editor Zoom; se carga desde jsDelivr | Autor: Jean-Philippe Côté. El `package.json` de la versión 3.0.21 declara Apache License 2.0. |
 | [Express](https://expressjs.com/) `^4.17.1` | Servidor del modo de escritorio descrito por `package.json` | Dependencia de npm. |
 | [NW.js](https://nwjs.io/) 0.47.2 y [nwjs-builder-phoenix](https://github.com/nwutils/nw-builder) `^1.15.0` | Empaquetado de la versión de escritorio | Herramientas de empaquetado declaradas en `package.json`. |
 
