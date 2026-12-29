@@ -9,10 +9,15 @@ MidiWebLab includes a MIDI Program Change utility for Zoom MultiStomp pedals. It
 - [Casio Live](https://jiriartem.github.io/MidiWebLab/casio-live.html)
 - [Casio Evolve](https://jiriartem.github.io/MidiWebLab/casio-evolve.html)
 - [CTK-671 · mixer MIDI móvil](https://jiriartem.github.io/MidiWebLab/ctk-671.html)
+- [Módulo de sonido MIDI móvil](https://jiriartem.github.io/MidiWebLab/midi-sound-module.html)
 
 ## Casio CTK-671 mixer
 
 Open the [CTK-671 mixer](https://jiriartem.github.io/MidiWebLab/ctk-671.html) in a browser with Web MIDI support. It provides 16 channel strips for volume, pan, reverb and chorus sends, plus bank/program selection and synthesis-related MIDI controls. MIDI presets are saved in the current browser and are not written into the keyboard. This first version uses standard MIDI messages; model-specific SysEx editing is not included.
+
+## Mobile MIDI sound module
+
+The [mobile sound module](https://jiriartem.github.io/MidiWebLab/midi-sound-module.html) receives a controller over Web MIDI and synthesizes several original keyboard-style timbres locally with Web Audio. It supports sustain, transposition, optional Program Change mapping and browser-local presets. It does not load NKI/Kontakt instruments.
 
 ## Connecting a Casio CT-S1 or another MIDI keyboard
 
