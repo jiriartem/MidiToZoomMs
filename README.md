@@ -130,3 +130,7 @@ This tool will not work if you just open the local html file by Chrome because o
 
 ## Info
 If you are interested in MS-50G/70CDR MIDI function, check `midimessage.md`
+
+## Credits and licenses
+
+See [CREDITS.md](CREDITS.md) for the repository-wide attribution of the Zoom editor, bundled and remotely loaded libraries, browser APIs, images and project assistance.
