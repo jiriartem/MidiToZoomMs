@@ -1,6 +1,6 @@
 # MidiToZoomMs
 
-MidiToZoomMs sends MIDI Program Change messages to and from Zoom MultiStomp pedals. It also includes three standalone Web MIDI pages for the **Casio CT-S1 and similar MIDI keyboards**. You can try sounds, layer instruments or split the keyboard without connecting a Zoom pedal.
+MidiToZoomMs sends MIDI Program Change messages to and from Zoom MultiStomp pedals. It also includes standalone Web MIDI tools for Casio keyboards, including an editor, mixer and performance pages. You can try sounds, layer instruments or split the keyboard without connecting a Zoom pedal.
 
 ## Public pages
 
@@ -8,6 +8,11 @@ MidiToZoomMs sends MIDI Program Change messages to and from Zoom MultiStomp peda
 - [Casio editor and 16-channel mixer](https://jiriartem.github.io/MidiToZoomMs/casio.html)
 - [Casio Live](https://jiriartem.github.io/MidiToZoomMs/casio-live.html)
 - [Casio Evolve](https://jiriartem.github.io/MidiToZoomMs/casio-evolve.html)
+- [CTK-671 · mixer MIDI móvil](https://jiriartem.github.io/MidiToZoomMs/ctk-671.html)
+
+## Casio CTK-671 mixer
+
+Open the [CTK-671 mixer](https://jiriartem.github.io/MidiToZoomMs/ctk-671.html) in a browser with Web MIDI support. It provides 16 channel strips for volume, pan, reverb and chorus sends, plus bank/program selection and synthesis-related MIDI controls. MIDI presets are saved in the current browser and are not written into the keyboard. This first version uses standard MIDI messages; model-specific SysEx editing is not included.
 
 ## Connecting a Casio CT-S1 or another MIDI keyboard
 
