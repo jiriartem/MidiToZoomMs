@@ -108,9 +108,17 @@ async function start(){
   const midiRequest=midiAvailable&&!midi?navigator.requestMIDIAccess():Promise.resolve(midi);
   const audioRequest=ensureAudio();
   const [audioResult,midiResult]=await Promise.allSettled([audioRequest,midiRequest]);
+  // Keep MIDI ports visible even when audio initialization fails.
+  if(midiResult.status==='fulfilled'&&midiResult.value){
+    midi=midiResult.value;
+    midi.onstatechange=fillInputs;
+    fillInputs();
+  }
   if(audioResult.status==='rejected'){
     const message=audioResult.reason?.message||'No se pudo iniciar Web Audio.';
-    status(message,false);$('message').textContent=message;return;
+    status(input?'MIDI conectado · '+(input.name||'entrada lista')+' · audio no disponible':message,!!input);
+    $('message').textContent='MIDI '+(input?'está disponible':'se ha solicitado')+'. Error de audio: '+message;
+    return;
   }
   setFx(scenes[current],false);
   if(!midiAvailable){
@@ -127,9 +135,6 @@ async function start(){
       : 'Error MIDI ('+(error?.name||'desconocido')+'): '+detail+' Comprueba el permiso MIDI del sitio y vuelve a conectar el OTG.';
     return;
   }
-  midi=midiResult.value;
-  if(midi)midi.onstatechange=fillInputs;
-  fillInputs();
   if(input)status('Conectado: '+(input.name||'MIDI')+' · sonido activo',true);
 }
 $('start').onclick=start;$('input').onchange=selectInput;$('panic').onclick=()=>allOff();
