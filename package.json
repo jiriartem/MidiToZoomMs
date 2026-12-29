@@ -16,7 +16,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jiriartem/MidiToZoomMs.git"
+    "url": "git+https://github.com/jiriartem/MidiWebLab.git"
   },
   "keywords": [
     "zoom",
@@ -32,9 +32,9 @@
   "author": "@g200kg",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/jiriartem/MidiToZoomMs/issues"
+    "url": "https://github.com/jiriartem/MidiWebLab/issues"
   },
-  "homepage": "https://jiriartem.github.io/MidiToZoomMs/",
+  "homepage": "https://jiriartem.github.io/MidiWebLab/",
   "dependencies": {
     "express": "^4.17.1"
   },
