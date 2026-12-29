@@ -17,7 +17,7 @@ Open the [CTK-671 mixer](https://jiriartem.github.io/MidiWebLab/ctk-671.html) in
 
 ## Mobile MIDI sound module
 
-The [mobile sound module](https://jiriartem.github.io/MidiWebLab/midi-sound-module.html) receives a controller over Web MIDI and synthesizes several original keyboard-style timbres locally with Web Audio. It supports sustain, transposition, optional Program Change mapping and browser-local presets. It does not load NKI/Kontakt instruments.
+The [mobile sound module](https://jiriartem.github.io/MidiWebLab/midi-sound-module.html) receives a controller over Web MIDI and synthesizes 11 multi-layer scenes locally with Web Audio, including Melancolía, Espacio profundo, InVerso and Bajo / piano (split). Built-in reverb, echo and chorus shape the layers; sustain, transposition, a limited Program Change mapping and browser-local presets are also supported. It does not load NKI/Kontakt instruments.
 
 ## Connecting a Casio CT-S1 or another MIDI keyboard
 
