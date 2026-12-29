@@ -692,7 +692,196 @@ webaudio-switch{
 
 
     
-</head>
+<style>\n
+/* MidiWebLab responsive visual refresh for the Zoom patch editor */
+:root {
+  color-scheme: dark;
+  --mw-bg: #080f1d;
+  --mw-surface: #111d31;
+  --mw-surface-raised: #182842;
+  --mw-border: #2b4568;
+  --mw-text: #e8f0ff;
+  --mw-muted: #a9bad5;
+  --mw-blue: #55b8ff;
+  --mw-pink: #e887d8;
+  --mw-focus: #ffe28a;
+}
+* { box-sizing: border-box; }
+html, body {
+  min-height: 100%;
+  background: radial-gradient(ellipse at 18% 0%, #173554 0, var(--mw-bg) 58%);
+  color: var(--mw-text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { min-height: 100vh; padding: 18px; }
+#base {
+  position: relative;
+  inset: auto;
+  width: min(100%, 1180px);
+  height: auto;
+  min-height: min(720px, calc(100vh - 36px));
+  margin: 0 auto;
+  padding: 0 18px 22px;
+  overflow: visible;
+  border: 1px solid var(--mw-border);
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(20,35,57,.97), rgba(9,17,31,.98));
+  box-shadow: 0 24px 70px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.05);
+}
+#header {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  min-height: 88px;
+  margin: 0 -18px 18px;
+  padding: 14px 20px 14px 90px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 21px 21px 0 0;
+  border-bottom: 1px solid var(--mw-border);
+  background: linear-gradient(110deg, #102641, #172440 70%, #30203d);
+  color: var(--mw-text);
+}
+#g200kglogo { height: 54px; width: auto; top: 16px; left: 18px; object-fit: contain; }
+#title, #subtitle, #version, #header .info { position: static; width: auto; margin: 0; }
+#title { max-width: 175px; height: auto; max-height: 30px; object-fit: contain; object-position: left center; }
+#subtitle { color: var(--mw-muted); font-size: 13px; line-height: 1.35; }
+#version { position: absolute; top: 15px; right: 20px; color: var(--mw-blue); }
+#header .info { display: none; }
+#mainmenu {
+  position: relative;
+  inset: auto;
+  width: auto;
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--mw-border);
+  border-radius: 16px;
+  background: rgba(17,29,49,.86);
+}
+#mainmenu ul { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+#mainmenu ul li { width: auto; margin: 0; color: var(--mw-muted); }
+#mainmenu ul li:nth-child(2) { flex: 1 1 190px; }
+#mainmenu ul li hr { display: none; }
+#mainmenu select, button, input, textarea {
+  min-height: 42px;
+  border: 1px solid #38577e;
+  border-radius: 10px;
+  background: #15243b;
+  color: var(--mw-text);
+  font: inherit;
+}
+button, select { padding: 8px 12px; }
+button { cursor: pointer; transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
+button:hover { background: #203855; border-color: var(--mw-blue); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .48; cursor: not-allowed; }
+.menubtn { width: auto; min-width: 128px; height: auto; min-height: 42px; }
+#patchesbase {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--mw-border);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #14233a, #101a2b);
+  box-shadow: inset 0 1px rgba(255,255,255,.04);
+}
+#patches { width: 100%; }
+#patches td { padding: 2px; }
+#patches button { width: 34px; min-height: 38px; height: auto; margin: 0 5px 0 0; border-radius: 9px; color: var(--mw-blue); }
+.pnam {
+  width: clamp(72px, 12vw, 130px);
+  height: 38px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid #304a6c;
+  border-radius: 9px;
+  background: #1a2a42;
+  color: var(--mw-text);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#patches div.sel { border-color: var(--mw-pink); background: linear-gradient(135deg, #773e78, #3c315b); color: #fff; }
+#patches div:hover { background: #263c59; }
+#effects { filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
+#effects td { border-color: #30445e; background: #16263d; }
+#effects .fnam { border-radius: 9px; background: linear-gradient(135deg, #29476c, #472c55); color: #f5eaff; }
+#effects .fnam:hover { background: linear-gradient(135deg, #35618d, #70406f); }
+#effects .fnam.press { background: linear-gradient(135deg, #b34f89, #573c87); }
+#effects .fnam.thru { background: #283548; }
+.modalbase { z-index: 20; position: fixed; inset: 0; overflow: auto; padding: 18px; background: rgba(3,8,17,.76); backdrop-filter: blur(7px); }
+#effectpanel, #usagepanel, #splashpanel, #patchenumpanel, #alertpanel, #confirmpanel, #inputpanel, #textareapanel, #waitpanel {
+  position: relative;
+  inset: auto;
+  width: min(100%, 1000px);
+  height: auto;
+  max-height: calc(100vh - 36px);
+  margin: 0 auto;
+  overflow: auto;
+  border: 1px solid #38577e;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #182a44, #101a2c);
+  color: var(--mw-text);
+  box-shadow: 0 24px 70px rgba(0,0,0,.5);
+}
+#effectpanel { padding: 16px; }
+#effectpanelscr, #effectpanellist, .efgrp, #usagescr, #patchenumscr {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: min(64vh, 620px);
+  overflow: auto;
+}
+#effectpanelscr { margin: 10px auto 0; padding: 10px; border-radius: 12px; background: #0c1524; }
+.efgrp { padding: 8px 0; border-color: #344a66; }
+.efitem { border-color: #426184; border-radius: 12px; background: #d7e8ff; color: #102037; }
+.efitem.install { background: linear-gradient(145deg, #c9f5e2, #9ed9ce); }
+.efitem.notinstall { background: linear-gradient(145deg, #f8d7e5, #e1b5cb); }
+#usagepanel, #splashpanel { padding: 18px; }
+#usagescr { margin: 12px auto; padding: 12px; border-radius: 12px; background: rgba(5,12,22,.55); color: var(--mw-text); }
+#patchenumpanel, #alertpanel, #confirmpanel, #inputpanel, #textareapanel, #waitpanel { padding: 18px; }
+#textareapanel textarea { width: 100%; max-width: 100%; min-height: 140px; }
+#inputpanel input { width: 100%; }
+#alertmsg { display: block; width: auto; height: auto; min-height: 65px; padding: 8px; color: var(--mw-text); }
+#dspgraph { border-color: var(--mw-border); }
+:focus-visible { outline: 3px solid var(--mw-focus); outline-offset: 3px; }
+a { color: #8bd1ff; }
+@media (max-width: 760px) {
+  body { padding: 8px; }
+  #base { min-height: calc(100vh - 16px); padding: 0 10px 14px; border-radius: 16px; }
+  #header { margin: 0 -10px 12px; padding: 12px 12px 12px 68px; min-height: 80px; border-radius: 15px 15px 0 0; }
+  #g200kglogo { left: 12px; top: 17px; height: 44px; max-width: 48px; }
+  #title { max-width: min(55vw, 175px); max-height: 25px; }
+  #subtitle { font-size: 11px; }
+  #version { top: 10px; right: 12px; font-size: 11px !important; }
+  #mainmenu { padding: 10px; }
+  #mainmenu ul { gap: 7px; }
+  #mainmenu ul li:first-child { flex: 1 1 100%; }
+  #mainmenu select { max-width: 68vw; }
+  #mainmenu ul li:nth-child(2) { flex-basis: 100%; }
+  .menubtn { min-width: 0; width: calc(50% - 5px); padding-inline: 7px; font-size: 12px; }
+  #patchesbase { padding: 6px; }
+  #patches { min-width: 610px; }
+  .pnam { width: 92px; }
+  .modalbase { padding: 8px; }
+  #effectpanel, #usagepanel, #splashpanel, #patchenumpanel, #alertpanel, #confirmpanel, #inputpanel, #textareapanel, #waitpanel {
+    max-height: calc(100dvh - 16px);
+    border-radius: 14px;
+  }
+  #effectpanelscr, #usagescr, #patchenumscr { max-height: calc(100dvh - 150px); }
+  #effects { transform-origin: top left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+\n</style>\n</head>
 
 <body>
   <div id="base">
