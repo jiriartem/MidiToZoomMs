@@ -4,7 +4,8 @@ MidiWebLab includes a MIDI Program Change utility for Zoom MultiStomp pedals. It
 
 ## Public pages
 
-- [Zoom MultiStomp editor](https://jiriartem.github.io/MidiWebLab/)
+- [MidiWebLab · catálogo de herramientas](https://jiriartem.github.io/MidiWebLab/)
+- [Zoom MultiStomp editor](https://jiriartem.github.io/MidiWebLab/zoom.html)
 - [Casio editor and 16-channel mixer](https://jiriartem.github.io/MidiWebLab/casio.html)
 - [Casio Live](https://jiriartem.github.io/MidiWebLab/casio-live.html)
 - [Casio Evolve](https://jiriartem.github.io/MidiWebLab/casio-evolve.html)
